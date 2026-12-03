@@ -12,6 +12,7 @@ from currant.serv import (
     ModelError,
     ServClient,
     estimated_cost,
+    public_model_id,
     shadow_tool,
 )
 
@@ -152,6 +153,7 @@ def graph_rig(screen_blocks: bool = False) -> Rig:
 
     rig = Rig(handler)
     rig.client.model = GRAPH
+    rig.client.graph_version = "v1"
     return rig
 
 
@@ -199,6 +201,7 @@ def test_a_graph_reply_counts_the_screening_call_and_keeps_both_request_ids() ->
 
     rig = Rig(handler)
     rig.client.model = GRAPH
+    rig.client.graph_version = "v1"
     reply = rig.call(guard=True)
     assert (reply.prompt_tokens, reply.completion_tokens) == (200, 40)  # 100/20 each, summed
     assert (reply.request_id, reply.screen_request_id) == ("graph-id", "screen-id")
@@ -210,6 +213,7 @@ def test_a_failed_screening_call_says_so_and_keeps_its_request_id() -> None:
 
     rig = Rig(handler)
     rig.client.model = GRAPH
+    rig.client.graph_version = "v1"
     with pytest.raises(ModelError) as raised:
         rig.call(guard=True)
     error = raised.value
@@ -226,6 +230,7 @@ def test_a_graph_failure_after_a_passed_screen_names_the_screening_call() -> Non
 
     rig = Rig(handler)
     rig.client.model = GRAPH
+    rig.client.graph_version = "v1"
     with pytest.raises(ModelError) as raised:
         rig.call(guard=True)
     assert raised.value.request_id == "graph-id" and "screen s-id passed" in str(raised.value)
@@ -238,6 +243,7 @@ def test_a_graph_failure_after_a_passed_screen_names_the_screening_call() -> Non
 def test_a_graph_failure_is_retried_only_when_it_may_succeed(status: int, transient: bool) -> None:
     rig = Rig(lambda _r: httpx.Response(status, json={"error": {"message": "graph"}}))
     rig.client.model = GRAPH
+    rig.client.graph_version = "v1"
     with pytest.raises(ModelError) as raised:
         rig.call()
     assert raised.value.transient is transient
@@ -253,12 +259,51 @@ def test_a_graph_client_refuses_a_prompt_other_than_the_one_it_started_with() ->
             "another prompt", "user text", schema=SCHEMA, schema_name="s", guard=False
         )
     assert raised.value.transient is False
+    # error text reaches committed raw logs and failure reasons: never the callable id
+    assert GRAPH not in str(raised.value)
+
+
+@pytest.mark.parametrize("version", [None, ""])
+def test_an_empty_graph_version_is_refused_like_a_missing_one(version: str | None) -> None:
+    rig = graph_rig()
+    rig.client.graph_version = version
+    with pytest.raises(ModelError, match="version") as raised:
+        rig.call()
+    assert rig.requests == [] and GRAPH not in str(raised.value)
 
 
 def test_a_graph_cache_tag_names_the_screening_setup_and_a_plain_one_is_the_model() -> None:
     rig = graph_rig()
     assert rig.client.cache_tag.startswith(GRAPH + "|screen:") and rig.client.cache_tag != GRAPH
     assert Rig().client.cache_tag == "gpt-6-luna"
+
+
+def test_a_graph_cache_tag_names_the_graph_version() -> None:
+    # A graph can be edited in the console without its id changing (measured 2026-12-01: a
+    # cached reply from before an edit was served to a run after it). The version is part of
+    # the tag, so an edited graph never gets the old graph's cached replies.
+    rig = graph_rig()
+    before = rig.client.cache_tag
+    rig.client.graph_version = "v2"
+    assert rig.client.cache_tag != before and rig.client.cache_tag.endswith("|version:v2")
+
+
+def test_a_graph_without_a_stated_version_is_refused_before_any_request() -> None:
+    rig = graph_rig()
+    rig.client.graph_version = None
+    with pytest.raises(ModelError, match="version") as raised:
+        rig.call()
+    assert raised.value.transient is False and rig.requests == []
+
+
+def test_a_graph_id_is_written_down_only_as_a_one_way_label() -> None:
+    # A graph id is a callable address on the account: results and metadata are committed, so
+    # they name a graph by a stable label that tells graphs apart but cannot be called.
+    label = public_model_id("gr_0123456789abcdef")
+    assert label.startswith("graph-sha256:") and "0123456789abcdef" not in label
+    assert label == public_model_id("gr_0123456789abcdef")
+    assert label != public_model_id("gr_fedcba9876543210")
+    assert public_model_id("gpt-6-luna") == "gpt-6-luna"
 
 
 @pytest.mark.parametrize("status", [408, 429, 500, 503])
@@ -324,3 +369,55 @@ def test_estimated_cost_uses_the_models_page_prices() -> None:
     assert estimated_cost(1_000_000, 0) == pytest.approx(0.13)
     assert estimated_cost(0, 1_000_000) == pytest.approx(0.65)
     assert estimated_cost(None, None) == 0.0
+
+
+def test_a_stated_reasoning_effort_is_sent_and_keys_the_cache() -> None:
+    # Measured 2026-12-02: SERV accepts reasoning_effort on a plain call, and leaving it out
+    # behaves like "medium". A comparison against a graph step with a set effort must state it.
+    rig = Rig()
+    rig.client.reasoning_effort = "medium"
+    rig.call()
+    assert json.loads(rig.requests[0].content)["reasoning_effort"] == "medium"
+    assert rig.client.cache_tag == "gpt-6-luna|effort:medium"
+
+
+def test_no_reasoning_effort_is_sent_unless_stated() -> None:
+    rig = Rig()
+    rig.call()
+    assert "reasoning_effort" not in json.loads(rig.requests[0].content)
+    assert rig.client.cache_tag == "gpt-6-luna"
+
+
+def test_a_graph_client_refuses_a_reasoning_effort() -> None:
+    # A graph's effort is set per step in the console; a request-level setting would not reach
+    # those steps, so accepting it would record an effort that never applied.
+    rig = graph_rig()
+    rig.client.reasoning_effort = "medium"
+    with pytest.raises(ModelError, match="effort") as raised:
+        rig.call()
+    assert raised.value.transient is False and rig.requests == []
+
+
+def test_with_the_guard_off_no_guard_tool_is_sent_and_the_cache_is_kept_apart() -> None:
+    # Evaluation runs only (user's decision, 2026-12-02): SERV's guard blocked 43 of 101 relation
+    # checks on public docs that it passed in November. Off is stated, recorded and keyed apart.
+    rig = Rig()
+    rig.client.guard_enabled = False
+    rig.call(guard=True)
+    assert "tools" not in json.loads(rig.requests[0].content)
+    assert rig.client.cache_tag == "gpt-6-luna|guard:off"
+
+
+def test_the_guard_stays_on_unless_switched_off() -> None:
+    rig = Rig()
+    rig.call(guard=True)
+    assert json.loads(rig.requests[0].content)["tools"] == [GUARD_TOOL]
+    assert rig.client.cache_tag == "gpt-6-luna"
+
+
+def test_a_graph_with_the_guard_off_is_not_screened() -> None:
+    rig = graph_rig()
+    rig.client.guard_enabled = False
+    rig.call(guard=True)
+    assert [json.loads(r.content)["model"] for r in rig.requests] == [GRAPH]
+    assert rig.client.cache_tag.endswith("|guard:off")

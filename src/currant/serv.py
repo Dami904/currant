@@ -43,6 +43,15 @@ def is_graph(model: str) -> bool:
     return model.startswith(GRAPH_PREFIX)
 
 
+def public_model_id(model: str) -> str:
+    """How a model is named in anything written down (metadata, results, reports). A graph id is
+    a callable address on the account, so it becomes a one-way label that still tells graphs
+    apart; a plain model id is kept as it is."""
+    if not is_graph(model):
+        return model
+    return "graph-sha256:" + hashlib.sha256(model.encode("utf-8")).hexdigest()[:16]
+
+
 def shadow_tool(hint: str, max_iterations: int = 2) -> dict[str, Any]:
     """The serv_shadow_agent marker. SERV validates each draft against `hint` and asks the model
     to revise a failing draft, up to `max_iterations` judge calls. Non-streaming only. The
@@ -103,6 +112,9 @@ class ServClient:
         model: str = DEFAULT_MODEL,
         base_url: str = SERV_BASE,
         max_completion_tokens: int = 16000,
+        graph_version: str | None = None,
+        reasoning_effort: str | None = None,
+        guard_enabled: bool = True,
     ) -> None:
         self._http = http
         self._key = api_key
@@ -110,15 +122,28 @@ class ServClient:
         self._url = f"{base_url}/chat/completions"
         self._max_completion_tokens = max_completion_tokens
         self._graph_system: str | None = None  # the prompt a graph client was first used with
+        # A console graph is edited in place: its id stays the same, so the id alone does not say
+        # what ran. A graph client must be told which version it is calling (the caller's label,
+        # e.g. the definition hash recorded in results/graphs/); it keys the cache and the record.
+        self.graph_version = graph_version
+        # Sent only when stated. Measured 2026-12-02: SERV accepts none, low, medium, high and
+        # xhigh for gpt-6-luna, and a call without it reasons like "medium".
+        self.reasoning_effort = reasoning_effort
+        # Off only for evaluation runs that say so (--no-guard, user's decision 2026-12-02): the
+        # guard began blocking relation checks on public docs. Our verbatim checks still apply.
+        self.guard_enabled = guard_enabled
 
     @property
     def cache_tag(self) -> str:
         """What a cache must key on besides the request: the model, and for a graph also the
-        screening setup, so changing the screen never serves replies screened the old way."""
+        screening setup and the graph's version, so neither a changed screen nor an edited graph
+        is ever served replies from before the change."""
+        off = "" if self.guard_enabled else "|guard:off"
         if not is_graph(self.model):
-            return self.model
+            effort = "" if self.reasoning_effort is None else f"|effort:{self.reasoning_effort}"
+            return f"{self.model}{effort}{off}"
         screen = hashlib.sha256(f"{SCREEN_MODEL}\n{SCREEN_PROMPT}".encode()).hexdigest()[:12]
-        return f"{self.model}|screen:{screen}"
+        return f"{self.model}|screen:{screen}|version:{self.graph_version}{off}"
 
     def complete(
         self,
@@ -137,7 +162,9 @@ class ServClient:
         A console graph (`model` starting `gr_`) holds its own prompt, so `system` is not sent;
         `user` goes in as the graph's input. The guard does not run inside a graph (measured
         2026-11-18), so with `guard` set the same text is first screened by a separate guarded
-        call, and a blocked text never reaches the graph."""
+        call, and a blocked text never reaches the graph. With `guard_enabled` off (evaluation
+        runs only) neither the guard tool nor the screen is used."""
+        guard = guard and self.guard_enabled
         if is_graph(self.model):
             return self._complete_graph(
                 system, user, schema, schema_name, guard, max_completion_tokens
@@ -154,6 +181,8 @@ class ServClient:
                 "json_schema": {"name": schema_name, "strict": True, "schema": schema},
             },
         }
+        if self.reasoning_effort is not None:
+            body["reasoning_effort"] = self.reasoning_effort
         tools: list[dict[str, Any]] = []
         if guard:
             tools.append(GUARD_TOOL)
@@ -172,14 +201,26 @@ class ServClient:
         guard: bool,
         max_completion_tokens: int | None,
     ) -> ModelReply:
+        if self.reasoning_effort is not None:
+            raise ModelError(
+                f"graph {public_model_id(self.model)}: reasoning effort is set per step in the "
+                "console; a request-level effort would not reach its steps",
+                transient=False,
+            )
+        if not self.graph_version:
+            raise ModelError(
+                f"graph {public_model_id(self.model)} has no stated version: a graph can be "
+                "edited without its id changing, so a run must name the version it calls",
+                transient=False,
+            )
         # A graph holds its own prompt, so `system` is never sent. Bind the client to the first
         # prompt it serves: another step's prompt would get this graph's JSON back silently.
         if self._graph_system is None:
             self._graph_system = system
         elif system != self._graph_system:
             raise ModelError(
-                f"graph {self.model} is being used with a different prompt than the one it "
-                "started with; a graph only serves the prompt it was built from",
+                f"graph {public_model_id(self.model)} is being used with a different prompt than "
+                "the one it started with; a graph only serves the prompt it was built from",
                 transient=False,
             )
         screen: ModelReply | None = None

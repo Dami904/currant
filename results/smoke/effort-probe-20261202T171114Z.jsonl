@@ -1,0 +1,10 @@
+{"effort": null, "attempt": 1, "status": 200, "completion_tokens": 629, "reasoning_tokens": 275, "error": null}
+{"effort": null, "attempt": 2, "status": 200, "completion_tokens": 1075, "reasoning_tokens": 605, "error": null}
+{"effort": "minimal", "attempt": 1, "status": 400, "completion_tokens": null, "reasoning_tokens": null, "error": "{\"error\":{\"message\":\"Unsupported value: 'reasoning_effort' does not support 'minimal' with this model. Supported values are: 'none', 'low', 'medium', 'high', and 'xhigh'.\",\"type\":\"invalid_request_erro"}
+{"effort": "minimal", "attempt": 2, "status": 400, "completion_tokens": null, "reasoning_tokens": null, "error": "{\"error\":{\"message\":\"Unsupported value: 'reasoning_effort' does not support 'minimal' with this model. Supported values are: 'none', 'low', 'medium', 'high', and 'xhigh'.\",\"type\":\"invalid_request_erro"}
+{"effort": "low", "attempt": 1, "status": 200, "completion_tokens": 371, "reasoning_tokens": 90, "error": null}
+{"effort": "low", "attempt": 2, "status": 200, "completion_tokens": 477, "reasoning_tokens": 119, "error": null}
+{"effort": "medium", "attempt": 1, "status": 200, "completion_tokens": 603, "reasoning_tokens": 243, "error": null}
+{"effort": "medium", "attempt": 2, "status": 200, "completion_tokens": 684, "reasoning_tokens": 322, "error": null}
+{"effort": "high", "attempt": 1, "status": 200, "completion_tokens": 825, "reasoning_tokens": 464, "error": null}
+{"effort": "high", "attempt": 2, "status": 200, "completion_tokens": 914, "reasoning_tokens": 559, "error": null}

@@ -40,6 +40,7 @@ from currant.harness.run_items import DEFAULT_RETRIES, is_unknown, load_predicti
 from currant.harness.score import score_item, summarize
 from currant.harness.synth import generate
 from currant.obs import utc_now
+from currant.serv import is_graph, public_model_id
 from currant.store import ClaimStore, StoreError
 
 
@@ -103,6 +104,31 @@ def cmd_make_synthetic(args: argparse.Namespace) -> int:
 
 def cmd_run_items(args: argparse.Namespace) -> int:
     """Run the pipeline on items. It reads each item's inputs and never its label."""
+    if is_graph(args.model) and args.relate_model is None:
+        print(
+            f"error: {public_model_id(args.model)} is a console graph and serves only the prompt "
+            "it was built from; give --relate-model for relation detection",
+            file=sys.stderr,
+        )
+        return 2
+    for model, version, flag in (
+        (args.model, args.graph_version, "--graph-version"),
+        (args.relate_model or "", args.relate_graph_version, "--relate-graph-version"),
+    ):
+        if is_graph(model) and not version:
+            print(
+                f"error: {public_model_id(model)} is a console graph, which can be edited without "
+                f"its id changing; give {flag} to say which version this run calls",
+                file=sys.stderr,
+            )
+            return 2
+    if args.reasoning_effort and is_graph(args.model) and is_graph(args.relate_model or ""):
+        print(
+            "error: --reasoning-effort reaches plain models only, and every model in this run is "
+            "a console graph (set each step's effort in the console)",
+            file=sys.stderr,
+        )
+        return 2
     try:
         key = serv_api_key(args.dotenv)
         with EvalStore(args.evalset) as evals:
@@ -115,6 +141,9 @@ def cmd_run_items(args: argparse.Namespace) -> int:
     except (MissingSecret, DotenvError, EvalError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+    if args.shard:
+        k, n = (int(part) for part in args.shard.split("/"))
+        items = [item for position, item in enumerate(items) if position % n == k - 1]
     stamp = utc_now().strftime("%Y%m%dT%H%M%SZ")
     out = args.out or Path("results/items") / f"{args.split}-{stamp}.jsonl"
     headers = {"User-Agent": USER_AGENT}
@@ -126,7 +155,13 @@ def cmd_run_items(args: argparse.Namespace) -> int:
             return 2
         relate_model = None
         if args.relate_model is not None:
-            relate_args = argparse.Namespace(cache=args.cache, model=args.relate_model)
+            relate_args = argparse.Namespace(
+                cache=args.cache,
+                model=args.relate_model,
+                graph_version=args.relate_graph_version,
+                reasoning_effort=args.reasoning_effort,
+                no_guard=args.no_guard,
+            )
             relate_model = open_model(http, key, relate_args, raw_log)
             if relate_model is None:
                 caching.close()
@@ -142,9 +177,18 @@ def cmd_run_items(args: argparse.Namespace) -> int:
                 print(f"  {number}/{total} {item_id[:12]}  {cache}", flush=True)
 
             meta = {
-                "model": args.model,
-                "relate_model": args.relate_model or args.model,
+                "model": public_model_id(args.model),
+                "relate_model": public_model_id(args.relate_model or args.model),
+                **({"graph_version": args.graph_version} if is_graph(args.model) else {}),
+                **(
+                    {"relate_graph_version": args.relate_graph_version}
+                    if is_graph(args.relate_model or "")
+                    else {}
+                ),
                 "split": args.split,
+                **({"shard": args.shard} if args.shard else {}),
+                **({"reasoning_effort": args.reasoning_effort} if args.reasoning_effort else {}),
+                **({"guard": "off"} if args.no_guard else {}),
                 "extract_prompt": EXTRACT_PROMPT,
                 "relate_prompt": RELATE_PROMPT,
                 "detector": DETECTOR_VERSION,
@@ -207,6 +251,14 @@ def cmd_score(args: argparse.Namespace) -> int:
 
 def cmd_run_arms(args: argparse.Namespace) -> int:
     """Run every arm on items. It reads each item's inputs and never its label."""
+    if is_graph(args.answer_model or "") and not args.answer_graph_version:
+        print(
+            f"error: {public_model_id(args.answer_model)} is a console graph, which can be edited "
+            "without its id changing; give --answer-graph-version to say which version this run "
+            "calls",
+            file=sys.stderr,
+        )
+        return 2
     try:
         key = serv_api_key(args.dotenv)
         with EvalStore(args.evalset) as evals:
@@ -231,7 +283,12 @@ def cmd_run_arms(args: argparse.Namespace) -> int:
             return 2
         answer_caching = None
         if args.answer_model is not None:
-            answer_args = argparse.Namespace(cache=args.cache, model=args.answer_model)
+            answer_args = argparse.Namespace(
+                cache=args.cache,
+                model=args.answer_model,
+                graph_version=args.answer_graph_version,
+                no_guard=args.no_guard,
+            )
             answer_caching = open_model(http, key, answer_args, raw_log)
             if answer_caching is None:
                 return 2
@@ -246,7 +303,13 @@ def cmd_run_arms(args: argparse.Namespace) -> int:
 
             meta = {
                 "model": args.model,
-                "answer_model": args.answer_model or args.model,
+                "answer_model": public_model_id(args.answer_model or args.model),
+                **(
+                    {"answer_graph_version": args.answer_graph_version}
+                    if is_graph(args.answer_model or "")
+                    else {}
+                ),
+                **({"guard": "off"} if args.no_guard else {}),
                 "split": args.split,
                 "extract_prompt": EXTRACT_PROMPT,
                 "relate_prompt": RELATE_PROMPT,

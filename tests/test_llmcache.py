@@ -148,7 +148,9 @@ def test_a_graph_clients_screened_block_is_cached_and_replayed(tmp_path: Path) -
         )
 
     http = httpx.Client(transport=httpx.MockTransport(handler))
-    graph = ServClient(http, Secret("SERV_API_KEY", "k"), model="gr_0123456789abcdef")
+    graph = ServClient(
+        http, Secret("SERV_API_KEY", "k"), model="gr_0123456789abcdef", graph_version="v1"
+    )
     with CachingModel(graph, tmp_path / "c.db") as model:
         assert ask(model).guard_blocked and ask(model).guard_blocked
     assert len(calls) == 1 and not calls[0].startswith("gr_")  # screened once, graph never

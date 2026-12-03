@@ -1,0 +1,48 @@
+{
+  "what": "The SERV console graphs as they stood when the two dev runs below started. A graph can be edited in the console without its id changing, so a result names the graph version through this file: the console's own per-step contract hash (shown on every step execution in the console, first 16 hex characters as the console API returns them) and a SHA-256 over the graph definition (every step's kind, model, effort, and hashes of its goal, code, params, bindings, routing and output schema, keys sorted). Graph ids are callable addresses and are not written down; each graph is named by currant.serv.public_model_id.",
+  "recorded_at": "2026-12-01T23:25Z",
+  "graphs": {
+    "graph-sha256:4bc548c3e3662006": {
+      "name": "currant-extract-v1",
+      "built_from_prompt": "extract-v1",
+      "graph_updated_at": "2026-12-01T23:04:22.430Z",
+      "definition_sha256": "693adc8daa89c8c771bbb51c06580a858927f910bc42c4bfdb92e5eab66b6aa2",
+      "default_step_model": "gpt-6-luna",
+      "steps": [
+        {"id": "extract_product_claims", "kind": "agent", "model": "gpt-6-luna (graph default)", "reasoning_effort": "high", "contract": "7e86ddeea91c400f"},
+        {"id": "check_exact_source_fidelity", "kind": "script", "model": null, "contract": "91cc246ebe727f80"},
+        {"id": "route_claim_presence", "kind": "script", "model": null, "contract": "936ade697bb726c2"},
+        {"id": "return_empty_claims_json", "kind": "script", "model": null, "contract": "2465a542d5146db2"},
+        {"id": "write_claims_json", "kind": "agent", "model": "gpt-6-luna (graph default)", "reasoning_effort": "default (low)", "contract": "39ddca1663fa44d6"},
+        {"id": "verify_final_claims", "kind": "script", "model": null, "contract": "edc7994f3a9fccae"}
+      ],
+      "edits_after_generation": [
+        "extract_product_claims: reasoning effort raised from the default to high. At the default the step returned an empty list on every page of a 3-item smoke run (it is asked for exact character offsets of every quote and number).",
+        "verify_final_claims: generated as all-or-nothing (`claims.every(...)`, else an empty list), so one claim it disliked (\"two networks\" read as value_number 2) emptied the whole page. Changed to keep each claim that passes (`claims.filter(...)`). Every check stays in the script; Currant's own code re-verifies every quote afterwards."
+      ],
+      "results": ["results/items/dev-v5-extract-console-graph.jsonl"]
+    },
+    "graph-sha256:7af999e120f5657f": {
+      "name": "currant-relate-v1",
+      "built_from_prompt": "relate-v1",
+      "graph_updated_at": "2026-12-01T23:19:44.984Z",
+      "definition_sha256": "df2f30322814f646e5eb7c7e475d6c3f7ea6944c9b20ae29c5beb715708cae13",
+      "default_step_model": "gpt-6-luna",
+      "steps": [
+        {"id": "analyze_claims_and_ordering_evidence", "kind": "agent", "model": "gpt-6-luna (graph default)", "reasoning_effort": "medium", "contract": "d5ecf5a0a8baa319"},
+        {"id": "verify_quotes_and_compare_dates", "kind": "script", "model": null, "contract": "6b715cbabf461670"},
+        {"id": "determine_relation_and_evidence_case", "kind": "decision", "model": "jev-latest", "contract": "713a2a7d645a6a87"},
+        {"id": "write_unrelated_result", "kind": "agent", "model": "gpt-6-luna (graph default)", "reasoning_effort": "default (low)", "contract": null},
+        {"id": "write_contradicts_result", "kind": "agent", "model": "gpt-6-luna (graph default)", "reasoning_effort": "default (low)", "contract": "a39650dfdb3b39d7"},
+        {"id": "write_explicit_supersession_result", "kind": "agent", "model": "gpt-6-luna (graph default)", "reasoning_effort": "default (low)", "contract": null},
+        {"id": "write_dated_supersession_result", "kind": "agent", "model": "gpt-6-luna (graph default)", "reasoning_effort": "default (low)", "contract": null}
+      ],
+      "contract_null_means": "the step had not run yet under this version when it was recorded; the console records the hash on each execution",
+      "edits_after_generation": [
+        "analyze_claims_and_ordering_evidence: reasoning effort raised from the default (low) to medium. It is the only step that reads the pages and judges; the writers only fill in fields, so they stay on the cheapest tier.",
+        "determine_relation_and_evidence_case: a script candidate runs beside it in the console's Shadow (equivalence mode; promotion needs 200 shadowed executions and 95% agreement). The decision's inputs are six booleans and a four-value date order, and a written rule reproduced the live decision on 199 of 199 recorded runs (101 unrelated, 41 contradicts, 36 explicit supersession, 21 dated). The console doctor proposed a lookup table built from the 15 distinct inputs it had seen; it was dismissed, because a lookup cannot answer an input it has not seen and the rule covers all of them."
+      ],
+      "results": ["results/items/dev-v5-relate-console-graph-v2.jsonl"]
+    }
+  }
+}

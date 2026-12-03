@@ -1,0 +1,23 @@
+{
+  "detector": "detect-v4",
+  "extract_prompt": "extract-v1",
+  "graph_version": "faithful-2026-12-02b-medium",
+  "max_pairs": 40,
+  "min_score": 0.3,
+  "model": "graph-sha256:e37f85db0500cace",
+  "reasoning_effort": "medium",
+  "relate_model": "gpt-6-luna",
+  "relate_prompt": "relate-v1",
+  "retries": 2,
+  "split": "dev",
+  "top_k": 3,
+  "shards": [
+    "1/2",
+    "2/2"
+  ],
+  "merged_from": [
+    "dev-v5-eq-graph-medium.shard1-of-2.jsonl",
+    "dev-v5-eq-graph-medium.shard2-of-2.jsonl"
+  ],
+  "raw_log": "dev-v5-eq-graph-medium.jsonl.raw.jsonl"
+}

@@ -1,0 +1,26 @@
+{
+  "what": "The repaired extraction graph, saved as a new graph so the one measured on 2026-12-01 (2026-12-01-console-graphs.json) stays as it was. Same hashing as that file. The run used --graph-version faithful-2026-12-02a, which names this definition.",
+  "recorded_at": "2026-12-02T17:00Z",
+  "graphs": {
+    "graph-sha256:e37f85db0500cace": {
+      "name": "currant-extract-v1-faithful",
+      "built_from_prompt": "extract-v1",
+      "copied_from": "graph-sha256:4bc548c3e3662006",
+      "run_label": "faithful-2026-12-02a",
+      "graph_updated_at": "2026-12-02T16:54:34.966Z",
+      "definition_sha256": "5dad73e36c7f0fda9dc8b28af524d0be034960dab00dd47ec34306a0a40a4c3e",
+      "default_step_model": "gpt-6-luna",
+      "steps": [
+        {"id": "extract_claims", "kind": "agent", "model": "gpt-6-luna (graph default)", "reasoning_effort": "default", "contract": "83d4872ad3859d01", "goal": "the extract-v1 system prompt, word for word (the console's sourcePrompt equals this step's goal)", "output_schema": "Currant's claim schema (the graph's output schema)"},
+        {"id": "keep_quoted_claims", "kind": "script", "model": null, "contract": "9f13386de0f64c13", "does": "keeps each claim whose quote appears in the page up to whitespace runs and markdown backslash escapes, with non-blank subject and attribute and valid enums; drops claims one by one, never the whole page. No stricter than Currant's own check, which re-verifies every claim afterwards."}
+      ],
+      "why_repaired": [
+        "The generated graph's first step carried a one-line summary of extract-v1, not its rules: the list of what to extract (limits, prices, quotas, ...), the cue words for historical claims, and the examples were gone. Over its 193 runs its first step recorded 108 money claims and 35 historical ones, against 384 and 153 from plain gpt-6-luna on the same pages.",
+        "It asked for character offsets of every quote and number, which Currant does not use.",
+        "A second agent rewrote the records: across 193 runs it dropped 379 claims and added 171, and gave different counts for the same page.",
+        "Its final check removed claims Currant's own check accepts."
+      ],
+      "results": ["results/items/dev-v5-extract-graph-faithful.jsonl"]
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "detector": "detect-v4",
+  "extract_prompt": "extract-v1",
+  "max_pairs": 40,
+  "min_score": 0.3,
+  "model": "gpt-6-luna",
+  "raw_log": "dev-v5-relate-console-graph-v2.jsonl.raw.jsonl",
+  "relate_model": "graph-sha256:7af999e120f5657f",
+  "relate_prompt": "relate-v1",
+  "retries": 2,
+  "split": "dev",
+  "top_k": 3,
+  "relate_graph_version": "df2f30322814f646"
+}

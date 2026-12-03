@@ -19,7 +19,7 @@ from currant.harness.arms import (
     ALL_ARMS,
 )
 from currant.llmcache import CachingModel, json_object_reply
-from currant.serv import ServClient
+from currant.serv import ServClient, is_graph
 from currant.store import ClaimStore, StoreError
 
 # [0-9], not \d: \d also matches non-ASCII digits, and this string becomes a directory name.
@@ -110,7 +110,17 @@ def open_model(
     try:
         args.cache.parent.mkdir(parents=True, exist_ok=True)
         return CachingModel(
-            ServClient(http, key, model=args.model),
+            ServClient(
+                http,
+                key,
+                model=args.model,
+                graph_version=getattr(args, "graph_version", None),
+                # a graph's steps carry their own effort; only plain calls get the stated one
+                reasoning_effort=None
+                if is_graph(args.model)
+                else getattr(args, "reasoning_effort", None),
+                guard_enabled=not getattr(args, "no_guard", False),
+            ),
             args.cache,
             accept=json_object_reply,
             raw_log=raw_log,

@@ -288,7 +288,129 @@ hand-run requests (request ids in the session log, not saved as a smoke file):
   3.5 s). The guard screening call comes on top. `estimated_cost` prices the graph at
   `gpt-6-luna` rates, so treat it as a lower bound.
 - **Reproducibility:** the graph's steps live in the console and can be edited there without its
-  id changing, so a run records the id but cannot prove which version of the graph ran.
+  id changing, so a run records the id but cannot prove which version of the graph ran. Fixed
+  on 2026-12-01, see below.
+
+### Console graphs, second pass: Graph Sharding (2026-12-01)
+
+The console now documents graphs ("How graphs work") and calls the feature Graph Sharding. Measured
+in the console and by our own runs on 2026-12-01:
+
+- **Step kinds.** An agent step is a model call (the graph's model, `gpt-6-luna` by default, or a
+  model pinned to the step; reasoning effort minimal, low, medium or high, default low). A
+  decision step runs on Jev (`jev-latest`, priced at $0.055 per million input tokens) and picks
+  the next branch. A script step is generated JavaScript in a sandbox with no network, files or
+  imports, makes no model call and costs nothing. A script picks a branch by returning
+  `{result, case}`.
+- **Generation** from a system prompt took about 15 minutes for `extract-v1` (6 steps: 2 agents, 4
+  scripts, no decision). A user output schema is kept as given (`outputSchemaSource: "user"`); the
+  input schema is generated (one field, `page_text`, which received our whole user message).
+- **A generated graph can be wrong in ways the console accepts.** The `extract-v1` graph returned
+  `{"claims": []}` for every page of a 3-item smoke run. Read from the console's run records: the
+  first agent step was asked for exact character offsets of every quote and number and, at the
+  default effort, returned no records; at `high` it returned records, and then the generated final
+  check (`claims.every(...)`, else `[]`) emptied the whole page whenever one claim failed it (a page
+  saying "two networks" with `value_number` 2). After raising the effort to `high` and changing
+  that check to keep each claim that passes (`claims.filter(...)`), the same 3 items gave 79
+  claims, all 79 accepted by our own quote check (plain `gpt-6-luna`: 121 proposed, 106 accepted),
+  at about 5 times the output tokens and 45 to 245 s per page.
+- **Editing a step** (its model, effort, goal, bindings, schemas or code) is saved with "Overwrite
+  this graph", which keeps the id, or "Save as new graph". Overwriting changes the graph under the
+  same id, so **a cached reply from before an edit was served after it** (it happened: a run
+  answered three items from the pre-edit graph's empty replies). The client now refuses a graph
+  call without a stated version (`--graph-version`, `--relate-graph-version`), the version is part
+  of the cache key, and it is written to the run's metadata. The console records its own
+  `contractHash` for each step on every execution, and `results/graphs/` keeps, per recorded
+  version, those hashes and a SHA-256 over the definition.
+- **Shadow** runs a candidate version of one step beside the live step on real traffic; callers get
+  only the live answer. Equivalence mode promotes after 200 shadowed executions at 95% agreement or
+  more; change mode needs reviewed disagreements and no higher failure rate or cost. A shadow
+  survived an edit to another step of the same graph.
+- **Doctor** read 200 visits of the relate graph's decision step (only 15 distinct inputs: the
+  same dev pairs repeated) and proposed replacing it with a lookup table built from those 15. A
+  lookup cannot answer an input it has not seen; the step's inputs are six booleans and a
+  four-value enum, so a written rule covers all of them. That rule matched the live decision on
+  199 of 199 recorded runs and runs as a Shadow candidate.
+- **Relate graph, edited, on the 109 dev items** (`results/items/dev-v5-relate-console-graph-v2`,
+  extraction by plain `gpt-6-luna`, one run each):
+
+  | relation detector | precision | recall | conflicts flagged | false cuts, 54 clean |
+  |---|---|---|---|---|
+  | plain `gpt-6-luna` | 1.000 | 0.892 (33/37) | 13 of 18 | 0 |
+  | graph as generated (2026-11-18) | 1.000 | 0.865 (32/37) | 14 of 18 | 0 |
+  | graph, analysis step at medium effort | 1.000 | 0.865 (32/37) | 13 of 18 | 0 |
+
+  Raising the effort did not raise recall: it found one more dated replacement (16 of 17) and one
+  fewer explicit one (16 of 20). A difference of one item is within run-to-run noise.
+- **Extraction graph, edited, on the 109 dev items** (`results/items/dev-v5-extract-console-graph`,
+  relation detection by plain `gpt-6-luna`; run as 2 shards and merged):
+
+  | extractor | claims proposed | accepted by our check | pairs compared | recall | false cuts, 54 clean |
+  |---|---|---|---|---|---|
+  | plain `gpt-6-luna` | 2652 | 2464 (93%) | 145 | 0.892 (33/37) | 0 |
+  | console graph | 1720 | 1711 (99.5%) | 82 | 0.405 (15/37) | 0 |
+
+  The graph's claims almost all pass our verbatim check, but it finds 31% fewer of them, so 43%
+  fewer pairs reach detection and most replacements are never compared. It also wrote 7.6 times
+  the output tokens (2.54 million against 0.33 million) and took minutes per page. One item ended
+  UNKNOWN (a page failed). Nothing unsafe got through: no wrong cut, nothing falsely contested.
+  Cause (found 2026-12-02): the generated first step carried a one-line summary of `extract-v1`,
+  not its rules, and a second agent and a stricter final check dropped more. The repaired graph
+  (`results/graphs/2026-12-02-extract-faithful.json`) is measured below; with the guard on, these
+  runs are also depressed by guard blocks (26 of 82 relation checks here).
+- **The prompt guard now blocks relation checks (measured 2026-12-02).** Every fresh dev run on
+  2026-12-02 had 37 to 50 of its ~100 relation checks blocked (HTTP 200, zero tokens, the block
+  shape), and up to 11 page extractions. The same checks passed the guard in November: 0 blocks in
+  every dev run from 2026-11-11 to 2026-11-18. A blocked check has no verdict, so its replacement
+  is never found: fresh runs with the guard on scored recall 0.378 to 0.459.
+- **Effort.** `reasoning_effort` is accepted on a plain call (`none`, `low`, `medium`, `high`,
+  `xhigh`; `minimal` is HTTP 400 for `gpt-6-luna`). Left out, a call reasoned like `medium`
+  (`results/smoke/effort-probe-20261202T171114Z.jsonl`). A console agent step defaults to `low`.
+- **Where 0.892 came from.** The dev claims were extracted once, by 2026-11-11, and every dev run
+  since reused them from the cache (claims held fixed to compare detectors); the detector was
+  improved on dev against that one extraction (71, then 77, then 145 pairs). The held-out run of
+  2026-11-11 reused the same cache. 0.892 replays exactly from that cache with today's code.
+- **Fresh runs with the guard off** (`--no-guard`, evaluation only; 109 dev items each, one run
+  each, fresh cache):
+
+  | run | precision | recall | conflicts flagged | false cuts, 54 clean |
+  |---|---|---|---|---|
+  | plain, effort unset (as all earlier runs) | 0.969 | 0.838 (31/37) | 14 of 18 | 0 |
+  | plain, `medium` | 0.966 | 0.757 (28/37) | 13 of 18 | 0 |
+  | extraction graph (repaired), `medium`; relations plain `medium` | **1.000** | **0.865** (32/37) | 14 of 18 | 0 |
+
+  Without the guard, a fresh run comes close to the cached 0.892 (0.838). At equal model and
+  effort the repaired extraction graph scored higher than plain (0.865 against 0.757) with no
+  wrong cut; plain made one wrong cut in each run. One run each: a few items' difference is
+  within run-to-run variation, which these runs show is several points.
+- **Routing graph for answers (2026-12-03).** The console generated a 7-step graph from answer-v3,
+  given word for word: an agent gathers candidate values, a Jev decision routes to answer,
+  contested or unknown, and a script/Jev loop halves the candidates until one is left. Every step
+  carried a paraphrase of the prompt (longest 425 of its 1227 characters), and the console replaced
+  the single input with `{question, documents[]}`, which SERV fills from Currant's text itself
+  (`inputAdapted`). The repaired copy routes in code on whether the context holds Currant's
+  CONTESTED notice, and each branch is an agent with the prompt word for word. Run-arms on 109 dev
+  items, guard off, agent steps `medium`; all three answer the same 654 contexts (hashes equal).
+  Scored items correct, Currant's pull arm:
+
+  | answer model | k=1 | k=2 | output tokens |
+  |---|---|---|---|
+  | plain gpt-6-luna | 57/65 | 60/65 | 0.10M |
+  | generated routing graph | 43/65 | 54/65 | 1.39M |
+  | repaired routing graph | 57/65 | 60/65 | 0.11M |
+
+  The generated graph lost mostly by saying "unknown" or picking another number from the
+  documents (clean items 6/10 at both depths, against 9/10 and 10/10). The repaired graph matches
+  plain on every arm and depth, and differs by one item on k=1 annotate (57 against 56). It answers
+  "unknown" more often on unscored, non-numeric questions where plain returns an invalid answer.
+  Fingerprints: `results/graphs/2026-12-03-answer-routing.json`.
+- **The console API** (`console-api.openserv.ai`, session cookie only; our API key is not used or
+  tested there) returns each graph's full definition, its runs, and each step execution with its
+  input, output preview, case, model, cost and contract hash.
+- **Prices** listed by the console's models page on 2026-12-01, per million tokens in and out:
+  `gpt-6-luna` $0.13 / $0.65, `claude-haiku-5-5` $0.12 / $0.60, `gpt-6-sol` $2.60 / $13.00,
+  `claude-sonnet-5.5` $2.40 / $12.00, `jev-latest` $0.055 in. A step on a large model costs about 20
+  times the default, which is why only reasoning effort was raised.
 
 ### Detection with SERV's graph features, dev items (2026-11-18)
 

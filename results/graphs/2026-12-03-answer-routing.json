@@ -1,0 +1,129 @@
+{
+  "what": "The routing graph the SERV console generated from the answer-v3 prompt and schema, used as run-arms --answer-model. Same hashing as 2026-12-01-console-graphs.json (definition_sha256: every step's kind, model, effort, and SHA-256 of its goal, code, params, bindings, routing and output schema, keys sorted, with the entry step). The graph id is not written down; the graph is named by currant.serv.public_model_id.",
+  "recorded_at": "2026-12-03T14:20Z",
+  "graphs": {
+    "graph-sha256:392dd48fed9fcc65": {
+      "name": "currant-answer-v3",
+      "built_from_prompt": "answer-v3",
+      "source_prompt_sha256": "07964fa0c36395fedaf6cefa2f3731ea00c726fd6cc46e0a951a089e9bf3e6dc",
+      "source_prompt_note": "equals SHA-256 of currant.harness.answer.SYSTEM_PROMPT, stripped: the console was given the prompt word for word",
+      "input_schema": "generated: {question: string, documents: string[]}; SERV adapts Currant's single text into it (run field inputAdapted=true)",
+      "versions": {
+        "gen-2026-12-03a": {
+          "graph_updated_at": "2026-12-03T11:00:40.090Z",
+          "definition_sha256": "71b78b7eb88a6c9c9f9ee7eead445def4b1b0845847ea8325d053a658626a1af",
+          "change": "as generated; agent steps at the console default effort",
+          "results": [
+            "results/arms/dev-v5-route-gen-smoke.jsonl (3 items, functional check only)"
+          ]
+        },
+        "gen-medium-2026-12-03b": {
+          "graph_updated_at": "2026-12-03T11:04:18.502Z",
+          "definition_sha256": "6f32cd0cdd623755cef80aebec9151e3d9f3877b11d28c5bed1db15f1929aac8",
+          "change": "the four agent steps set to reasoning effort medium, to match plain gpt-6-luna (unset effort measured to behave like medium, API_NOTES 2026-12-02); nothing else changed",
+          "results": [
+            "results/arms/dev-v5-route-graph.jsonl (109 dev items; compare results/arms/dev-v5-route-plain.jsonl, same contexts: 654 of 654 context hashes equal)"
+          ]
+        }
+      },
+      "default_step_model": "gpt-6-luna",
+      "steps": [
+        {
+          "id": "analyze_document_evidence",
+          "kind": "agent",
+          "goal_chars": 425,
+          "routes": [
+            "classify_answer_status"
+          ]
+        },
+        {
+          "id": "classify_answer_status",
+          "kind": "decision",
+          "model": "jev-latest",
+          "goal_chars": 111,
+          "routes": [
+            "partition_candidates [answer]",
+            "write_contested_json [contested]",
+            "write_unknown_json [unknown]"
+          ]
+        },
+        {
+          "id": "partition_candidates",
+          "kind": "script",
+          "routes": [
+            "select_current_candidate [compare]",
+            "write_answer_json [resolved]",
+            "write_unknown_json [empty]"
+          ]
+        },
+        {
+          "id": "select_current_candidate",
+          "kind": "decision",
+          "model": "jev-latest",
+          "goal_chars": 262,
+          "routes": [
+            "partition_candidates"
+          ],
+          "does": "keeps the half of the remaining candidates that holds the current value; the loop narrows to one"
+        },
+        {
+          "id": "write_answer_json",
+          "kind": "agent",
+          "goal_chars": 238
+        },
+        {
+          "id": "write_contested_json",
+          "kind": "agent",
+          "goal_chars": 105
+        },
+        {
+          "id": "write_unknown_json",
+          "kind": "agent",
+          "goal_chars": 106
+        }
+      ],
+      "measured": "On 109 dev items at k=2 with Currant's pull arm, scored items: 54 of 65 correct against plain gpt-6-luna's 60 of 65 on the same contexts (clean 6/10 vs 10/10; known winner 34/37 vs 36/37; contested 14/18 vs 14/18), with about 14 times the output tokens. Wrong answers were 'unknown' or a different number from the documents.",
+      "note": "Every step's goal is the console's paraphrase of answer-v3 (the longest is 425 characters against the prompt's 1227), as with the generated extraction graph. Currant's own checks still apply to the graph's reply: parse_answer, and verify_contested keeps only contested values written in the CONTESTED notice or in the cited page."
+    },
+    "graph-sha256:4f1395d5455c9ae9": {
+      "name": "currant-answer-v3-faithful",
+      "built_from_prompt": "answer-v3",
+      "copied_from": "graph-sha256:392dd48fed9fcc65",
+      "run_label": "faithful-2026-12-03a",
+      "graph_updated_at": "2026-12-03T14:17:12.428Z",
+      "definition_sha256": "f621c147f4c8ca40eb973f34311d127c8f30841245ac388b2a623ce43197d7ca",
+      "input_schema": "{context: string}: the question, documents and notices exactly as supplied",
+      "steps": [
+        {
+          "id": "route_by_notice",
+          "kind": "script",
+          "code_sha256_16": "5ff01ceb70ca079d",
+          "does": "routes on whether the context contains '<<<NOTICE: CONTESTED>>>', which only Currant's own code writes, from verified quotes; no model",
+          "routes": [
+            "answer_with_notice [notice]",
+            "answer_without_notice [no_notice]"
+          ]
+        },
+        {
+          "id": "answer_with_notice",
+          "kind": "agent",
+          "model": "gpt-6-luna (graph default)",
+          "reasoning_effort": "medium",
+          "goal": "answer-v3 word for word (1227 characters, equal to the graph's sourcePrompt)"
+        },
+        {
+          "id": "answer_without_notice",
+          "kind": "agent",
+          "model": "gpt-6-luna (graph default)",
+          "reasoning_effort": "medium",
+          "goal": "answer-v3 word for word (1227 characters, equal to the graph's sourcePrompt)"
+        }
+      ],
+      "why_repaired": "The generated graph's steps carried paraphrases of answer-v3, and its candidate-narrowing loop dropped the current value or gave up: 54 of 65 against plain's 60 of 65 on the same contexts.",
+      "results": [
+        "results/arms/dev-v5-route-faithful-smoke.jsonl (2 items, functional check: routing matched the notice in 6 of 6 calls)",
+        "results/arms/dev-v5-route-faithful.jsonl (109 dev items)"
+      ]
+    }
+  }
+}

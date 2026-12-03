@@ -54,6 +54,10 @@ class ArmOutcome:
     # address, an identifier, a range): such an item cannot be right or wrong by typed value, so
     # it is left out of accuracy. Its harm measures still count.
     scorable: bool = True
+    # How many characters of context the model was shown (None in records written before it was
+    # kept). Arms are compared at the same retrieval depth, but a cut shrinks the context and a
+    # pull grows it, so the report shows the size next to every lift.
+    context_chars: int | None = None
 
 
 def stratum_of(label: dict[str, Any], retrieved: list[str]) -> str:
@@ -120,6 +124,7 @@ def _score_run(item: ItemRow, label: dict[str, Any], run: dict[str, Any]) -> Arm
         present,
         (not present) if scenario == "clean" else None,
         scorable,
+        run.get("context_chars"),
     )
 
 
@@ -178,6 +183,7 @@ def summarize_arms(
             "abstained": _item_rate(by_item, lambda o: float(o.abstained)),
             "stale_in_context": _item_rate(by_item, lambda o: float(o.stale_in_context)),
             "content_missing": _mean(missing) if missing else None,
+            "context_chars": _mean_chars(flat),
         }
 
     lifts: dict[tuple[int, str, str], dict[str, Any]] = {}
@@ -199,7 +205,12 @@ def summarize_arms(
         base_only = sum(1 for i in shared if first_base[i] and not first_arm[i])
         floor = _spread(grouped[base_key])
         lift = interval[0] if interval else 0.0
+        arm_chars = _mean_chars([o for i in shared for o in grouped[(k, stratum, arm)].get(i, [])])
+        base_chars = _mean_chars([o for i in shared for o in grouped[base_key].get(i, [])])
         lifts[(k, stratum, arm)] = {
+            "context_ratio": (
+                arm_chars / base_chars if arm_chars is not None and base_chars else None
+            ),
             "lift": lift,
             "ci": (interval[1], interval[2]) if interval else None,
             "n_items": len(shared),
@@ -218,6 +229,12 @@ def summarize_arms(
         "unknown_items": unknown_items,
         "unpredicted": unpredicted,
     }
+
+
+def _mean_chars(outcomes: list[ArmOutcome]) -> float | None:
+    """Mean context size over the runs that recorded one; None if none did (never zero)."""
+    sizes = [float(o.context_chars) for o in outcomes if o.context_chars is not None]
+    return _mean(sizes) if sizes else None
 
 
 def _first_repeat(by_item: dict[str, list[ArmOutcome]]) -> dict[str, bool]:
@@ -280,9 +297,11 @@ def format_arm_report(summary: dict[str, Any]) -> str:
             lband = f"[{100 * lci[0]:+.0f},{100 * lci[1]:+.0f}]" if lci else "n/a"
             floor = "unmeasured" if lift["floor"] is None else f"{100 * lift['floor']:.0f} pts"
             verdict = floor_verdict(lift)
+            ratio = lift["context_ratio"]
+            size = "context n/a" if ratio is None else f"context x{ratio:.2f} of baseline"
             lines.append(
                 f"      lift vs baseline {100 * lift['lift']:+.1f} pts {lband}  McNemar p="
                 f"{lift['mcnemar_p']:.3g} ({lift['arm_only']} vs {lift['baseline_only']})  "
-                f"noise floor {floor}: {verdict}"
+                f"noise floor {floor}: {verdict}  {size}"
             )
     return "\n".join(lines)

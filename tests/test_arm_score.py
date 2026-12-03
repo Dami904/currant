@@ -272,6 +272,48 @@ def test_items_in_one_cluster_share_one_interval_draw() -> None:
     assert low == 0.0 and high == 1.0
 
 
+def sized(cluster: str, arm: str, chars: int | None) -> ArmOutcome:
+    return ArmOutcome(
+        cluster, cluster, "supersedes_explicit", 2, arm, 0, "both", "ok",
+        True, False, False, True, None, context_chars=chars,
+    )  # fmt: skip
+
+
+def test_a_runs_context_size_is_carried_into_its_outcome() -> None:
+    assert score(LABEL, {**run(result=answer(50.0)), "context_chars": 1234}).context_chars == 1234
+    assert score(LABEL, run(result=answer(50.0))).context_chars is None  # older records
+
+
+def test_each_cell_reports_the_mean_context_size_its_arm_was_shown() -> None:
+    data = [sized("c0", "baseline", 1000), sized("c1", "baseline", 3000)]
+    data += [sized("c0", "redact", 900), sized("c1", "redact", 2700)]
+    cells = summarize_arms(data, unknown_items=0, unpredicted=0)["cells"]
+    assert cells[(2, "both", "baseline")]["context_chars"] == pytest.approx(2000)
+    assert cells[(2, "both", "redact")]["context_chars"] == pytest.approx(1800)
+
+
+def test_a_cell_without_recorded_sizes_has_no_context_size_rather_than_zero() -> None:
+    summary = summarize_arms([sized("c0", "baseline", None)], unknown_items=0, unpredicted=0)
+    cells = summary["cells"]
+    assert cells[(2, "both", "baseline")]["context_chars"] is None
+
+
+def test_a_lift_says_how_much_context_the_arm_read_against_the_baseline() -> None:
+    # An arm that wins while reading far less (or more) is not a like-for-like comparison: the
+    # report must show the ratio next to the lift, on the items both arms answered.
+    data = [sized("c0", "baseline", 1000), sized("c1", "baseline", 3000)]
+    data += [sized("c0", "pull", 1500), sized("c1", "pull", 4500), sized("c2", "pull", 99999)]
+    summary = summarize_arms(data, unknown_items=0, unpredicted=0)
+    assert summary["lifts"][(2, "both", "pull")]["context_ratio"] == pytest.approx(1.5)
+    assert "context x1.50 of baseline" in format_arm_report(summary)
+
+
+def test_a_lift_without_recorded_sizes_has_no_context_ratio() -> None:
+    summary = summarize_arms(paired(10, 3, 8), unknown_items=0, unpredicted=0)
+    assert summary["lifts"][(2, "both", "redact")]["context_ratio"] is None
+    assert "context n/a" in format_arm_report(summary)
+
+
 def test_the_report_names_unknown_and_unpredicted_items_and_every_cell() -> None:
     summary = summarize_arms(paired(10, 3, 8), unknown_items=2, unpredicted=5)
     text = format_arm_report(summary)

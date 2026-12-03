@@ -31,17 +31,32 @@ from currant.harness.arms import (
     DEFAULT_KS,
     ORACLE_ARM,
 )
-from currant.serv import DEFAULT_MODEL, SERV_BASE, is_graph
+from currant.serv import DEFAULT_MODEL, SERV_BASE, is_graph, public_model_id
 
 
 def non_graph_model(value: str) -> str:
-    """A model id for extraction or answers. A console graph (`gr_…`) holds the one prompt it was
-    built from (relate-v1), so it may serve relation detection only."""
+    """A model id for a command that cannot run a console graph. A graph (`gr_…`) holds the one
+    prompt it was built from and is edited without its id changing, so it runs only where a
+    run names its version and writes its id only as a one-way label: `run-items`
+    (--graph-version, --relate-graph-version) and `run-arms --answer-model`
+    (--answer-graph-version)."""
     if is_graph(value):
         raise argparse.ArgumentTypeError(
-            f"{value} is a console graph: graphs are for relation detection only (--relate-model)"
+            f"{public_model_id(value)} is a console graph: graphs run only in run-items (for "
+            "relation detection or extraction) and as run-arms --answer-model"
         )
     return value
+
+
+def shard(value: str) -> str:
+    """`K/N`: run only the items whose position in the split is K modulo N (1 <= K <= N)."""
+    parts = value.split("/")
+    if len(parts) != 2 or not all(p.isdigit() for p in parts):
+        raise argparse.ArgumentTypeError(f"{value!r} is not K/N, e.g. 1/4")
+    k, n = int(parts[0]), int(parts[1])
+    if n < 1 or not 1 <= k <= n:
+        raise argparse.ArgumentTypeError(f"{value!r}: K must be between 1 and N")
+    return f"{k}/{n}"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -108,7 +123,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     relate.add_argument("--db", type=Path, default=Path("data/currant.db"))
     relate.add_argument("--extract-run", type=positive_int, required=True)
-    relate.add_argument("--model", default=DEFAULT_MODEL)
+    relate.add_argument("--model", default=DEFAULT_MODEL, type=non_graph_model)
     relate.add_argument("--cache", type=Path, default=Path("data/llm_cache.db"))
     relate.add_argument("--min-score", type=non_negative_float, default=DEFAULT_MIN_SCORE)
     relate.add_argument("--top-k", type=positive_int, default=DEFAULT_TOP_K)
@@ -163,10 +178,42 @@ def build_parser() -> argparse.ArgumentParser:
     runi.add_argument("--out", type=Path, help="predictions file (reuse it to resume)")
     runi.add_argument("--cache", type=Path, default=Path("data/llm_cache.db"))
     runi.add_argument("--limit", type=positive_int)
-    runi.add_argument("--model", default=DEFAULT_MODEL, type=non_graph_model)
+    runi.add_argument(
+        "--model",
+        default=DEFAULT_MODEL,
+        help="the extraction model; a console graph built from extract-v1 is allowed when "
+        "--relate-model is given too (a graph serves only its own prompt)",
+    )
     runi.add_argument(
         "--relate-model",
         help="a different model for relation detection only (extraction keeps --model)",
+    )
+    runi.add_argument(
+        "--graph-version",
+        help="required when --model is a console graph: which version of it this run calls (a "
+        "graph is edited without its id changing), e.g. its definition_sha256 in results/graphs/",
+    )
+    runi.add_argument(
+        "--relate-graph-version",
+        help="required when --relate-model is a console graph: which version of it this run calls",
+    )
+    runi.add_argument(
+        "--reasoning-effort",
+        choices=["none", "low", "medium", "high", "xhigh"],
+        help="sent with every plain model call in this run and recorded (a graph's steps keep the "
+        "effort set in the console). Unset, SERV reasons like medium (measured 2026-12-02)",
+    )
+    runi.add_argument(
+        "--no-guard",
+        action="store_true",
+        help="evaluation only: call without SERV's prompt guard (and without a graph's screen). "
+        "Recorded in the metadata and cached apart. Currant's verbatim checks still apply",
+    )
+    runi.add_argument(
+        "--shard",
+        type=shard,
+        help="K/N: run only every N-th item starting at the K-th, so N processes with their own "
+        "--out and --cache split a slow run without overlap",
     )
     runi.add_argument("--dotenv", type=Path, default=DEFAULT_DOTENV)
 
@@ -192,9 +239,19 @@ def build_parser() -> argparse.ArgumentParser:
     arms.add_argument("--model", default=DEFAULT_MODEL, type=non_graph_model)
     arms.add_argument(
         "--answer-model",
-        type=non_graph_model,
         help="a different model for the answers only (the pipeline keeps --model), e.g. a SERV "
-        "feature model such as gpt-6-luna-serv-multipath",
+        "feature model such as gpt-6-luna-serv-multipath, or a console graph built from the "
+        "answer prompt (then --answer-graph-version is required)",
+    )
+    arms.add_argument(
+        "--answer-graph-version",
+        help="required when --answer-model is a console graph: which version of it this run calls",
+    )
+    arms.add_argument(
+        "--no-guard",
+        action="store_true",
+        help="evaluation only: call without SERV's prompt guard (and without a graph's screen). "
+        "Recorded in the metadata and cached apart. Currant's verbatim checks still apply",
     )
     arms.add_argument("--ks", type=int_list, default=DEFAULT_KS, help="retrieval depths, e.g. 1,2")
     arms.add_argument(

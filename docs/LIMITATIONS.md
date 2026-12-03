@@ -66,9 +66,28 @@ None is the default, for these reasons:
   on contested strata, but by abstaining far more: 40.7% of clean, answerable questions at one
   page came back `unknown`, against 5.6%. `results/arms/dev-v4-answer-*.jsonl`.
 - **A console graph is not reproducible from the repo.** Its steps live in the SERV console and
-  can be edited without its id changing; a run records the id only. Graph ids are accepted for
-  relation detection only (`--relate-model`); a graph client refuses any prompt other than the
-  first it served.
+  can be edited without its id changing. Since 2026-12-01 a run must name the version it calls
+  (`--graph-version`, `--relate-graph-version`), which keys the cache and is written to the run's
+  metadata, and `results/graphs/` records each version's per-step contract hashes and a hash of
+  its definition. That proves which version a result came from; it does not let anyone rebuild
+  the graph, whose code and goals stay in the console. The relate-graph dev run of 2026-12-01
+  (`dev-v5-relate-console-graph-v2`) started before the flag existed; its first 102 items ran
+  under the version recorded in `results/graphs/2026-12-01-console-graphs.json` (the graph was
+  last edited before the run began), and that version was added to its metadata by hand on
+  2026-12-02 so the last 7 items could resume under the flag.
+- **Graph ids are not written down.** Metadata names a graph by a one-way label
+  (`graph-sha256:…`). A graph may extract (`run-items --model`, only with `--relate-model`) or
+  detect relations (`--relate-model`); a graph client refuses any prompt other than the first it
+  served.
+- **Graph edits made in the console are not reviewed in git.** On 2026-12-01 two generated steps
+  were changed by hand (the extraction step's effort, and a final check that emptied whole pages);
+  both are described in the fingerprint file, but their code is not in this repository.
+- **`run-items --shard K/N` trusts the caller on resume.** Rerunning into the same `--out` with
+  a different K/N is not refused and would mix shards; `--limit` applies within each shard.
+  Shards are merged by concatenating their prediction files (each item appears in exactly one).
+- **The decision-to-script change is not live yet.** The relate graph's decision step has a script
+  candidate in Shadow; it replaces Jev only after the console's own test (200 shadowed executions
+  at 95% agreement) passes and is promoted.
 - **The guard does not run inside a graph,** so every graph input is screened by a separate
   guarded call first. That screen uses SERV's guard and fails open like it.
 - **One run each.** Run-to-run variation of these steps was not measured; differences of one or
