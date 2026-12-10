@@ -11,6 +11,8 @@ top-k pages of the item's question and shows the model the context each arm prod
 * `redact_pull`  both
 * `random_cut`   as many randomly chosen claim sentences cut as `redact` cut (a control: does
                  cutting anything at all explain the effect?)
+* `redact_silent` the same cuts as `redact` with nothing left in their place (a control: how much
+                 of the effect is the marker telling the model what happened?). Asked for by name
 * `oracle_pull`  `pull` driven by the labels instead of by detection: the upper bound on what
                  perfect detection could give, reported separately and never as the headline. It
                  needs hints built out of labels and passed in; this module never reads them.
@@ -46,7 +48,8 @@ GROUND_MODE = {
     "redact_pull": "redact_pull",
 }
 ORACLE_ARM = "oracle_pull"
-ALL_ARMS = (*ARMS, ORACLE_ARM)
+SILENT_ARM = "redact_silent"
+ALL_ARMS = (*ARMS, SILENT_ARM, ORACLE_ARM)
 DEFAULT_KS = (1, 2)
 RETRIEVAL_VERSION = "bm25-fts5-v1"
 
@@ -199,6 +202,15 @@ def run_arms_item(
                         rng,
                     )
                     context = render(tuple(retrieved), texts, actions)
+                elif arm == SILENT_ARM:
+                    actions = ground(
+                        store,
+                        retrieved,
+                        mode="redact",
+                        extract_run_id=extraction.run_id,
+                        relate_run_id=detection.run_id,
+                    ).actions
+                    context = render(tuple(retrieved), texts, actions, removed="")
                 elif arm == ORACLE_ARM:
                     assert oracle is not None
                     actions = _oracle_pull(

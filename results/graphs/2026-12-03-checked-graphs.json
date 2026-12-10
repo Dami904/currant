@@ -1,0 +1,39 @@
+{
+  "what": "Two graphs built so that a graph adds something one plain call cannot: each agent step carries Currant's prompt word for word, a script step checks the first answer in code, and a failed check routes to a second agent with the check's note. Same hashing as 2026-12-01-console-graphs.json. The check scripts and their tests are in results/graphs/code/ (node test_check_relation.mjs; node test_check_answer.mjs); the code stored in the console hashes to the code_sha256 below (SHA-256 of the file without its final newline). Graph ids are not written down.",
+  "recorded_at": "2026-12-03T18:10Z",
+  "graphs": {
+    "graph-sha256:05673b9a9002292b": {
+      "name": "currant-relate-v1-checked",
+      "built_from_prompt": "relate-v1",
+      "source_prompt_sha256": "bb39c680e8dc7e18d5d2aca587c49c189fec4fbf253f5ae3565af175cac3095e",
+      "run_label": "checked-2026-12-03a",
+      "graph_updated_at": "2026-12-03T17:59:19.139Z",
+      "definition_sha256": "4ad64feacc193573ca38f2182c7c65855ea93763d2f234e8ba42d8d963370b11",
+      "input_schema": "{context: string}: the two claims and page excerpts exactly as Currant writes them",
+      "steps": [
+        {"id": "judge_relation", "kind": "agent", "reasoning_effort": "medium", "goal": "relate-v1 word for word"},
+        {"id": "check_answer", "kind": "script", "code": "results/graphs/code/check_relation.mjs", "code_sha256": "dcfdfed99c3e86da3104382d3bf12621d52788e32ecbfc246f013eed0f607569", "does": "supersedes: the ordering quote, or both date quotes with ISO dates, must be page text; no order found: flags a page sentence with a replacement cue that contains one of the two values", "routes": ["emit_checked [ok]", "judge_again [recheck]"]},
+        {"id": "emit_checked", "kind": "script", "does": "returns the first answer unchanged"},
+        {"id": "judge_again", "kind": "agent", "reasoning_effort": "medium", "goal": "relate-v1 word for word, with the check's note as a second input"}
+      ],
+      "known_difference": "The script's escape rule removes a backslash only before non-word characters, so it is stricter than Currant's locate() on an escaped underscore. That can only cause an extra second look, never a dropped relation; Currant re-verifies every relation.",
+      "results": ["results/items/dev-v5-relate-checked-smoke.jsonl (3 items)", "results/items/dev-v5-relate-checked.jsonl (109 dev items; extraction from the same cache as dev-v5-relate-gpt-6-luna)"]
+    },
+    "graph-sha256:56a0645b5612e8c8": {
+      "name": "currant-answer-v3-checked",
+      "built_from_prompt": "answer-v3",
+      "source_prompt_sha256": "07964fa0c36395fedaf6cefa2f3731ea00c726fd6cc46e0a951a089e9bf3e6dc",
+      "run_label": "checked-2026-12-03a",
+      "graph_updated_at": "2026-12-03T18:04:24.866Z",
+      "definition_sha256": "67d436183aeb55b19e805b71921af0ab57b3b562c3ca567d518776469ea54780",
+      "input_schema": "{context: string}: the question, documents and notices exactly as supplied",
+      "steps": [
+        {"id": "answer_question", "kind": "agent", "reasoning_effort": "medium", "goal": "answer-v3 word for word"},
+        {"id": "check_answer", "kind": "script", "code": "results/graphs/code/check_answer.mjs", "code_sha256": "abde3883d4288c415f01efa2318da9cdd137bf0c09810b005fe6377e7cc14836", "does": "answer: evidence must be document text and contain the value; contested: every value must be a number in Currant's CONTESTED notice", "routes": ["emit_checked [ok]", "answer_again [recheck]"]},
+        {"id": "emit_checked", "kind": "script", "does": "returns the first answer unchanged"},
+        {"id": "answer_again", "kind": "agent", "reasoning_effort": "medium", "goal": "answer-v3 word for word, with the check's note as a second input"}
+      ],
+      "results": ["results/arms/dev-v5-answer-checked.jsonl (109 dev items, guard off; same contexts as dev-v5-route-plain)"]
+    }
+  }
+}

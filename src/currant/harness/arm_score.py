@@ -173,6 +173,7 @@ def summarize_arms(
         )
         flat = [o for runs in by_item.values() for o in runs]
         missing = [float(o.content_missing) for o in flat if o.content_missing is not None]
+        answered = _answered_means(by_item)
         cells[key] = {
             "n_items": len(by_item),
             "n_runs": len(flat),
@@ -184,6 +185,9 @@ def summarize_arms(
             "stale_in_context": _item_rate(by_item, lambda o: float(o.stale_in_context)),
             "content_missing": _mean(missing) if missing else None,
             "context_chars": _mean_chars(flat),
+            "no_answer": _no_answer(by_item),
+            "accuracy_answered": _mean(answered) if answered else None,
+            "n_answered": len(answered),
         }
 
     lifts: dict[tuple[int, str, str], dict[str, Any]] = {}
@@ -229,6 +233,28 @@ def summarize_arms(
         "unknown_items": unknown_items,
         "unpredicted": unpredicted,
     }
+
+
+def _no_answer(by_item: dict[str, list[ArmOutcome]]) -> float | None:
+    """Share of scored replies that gave nothing usable (blocked or unreadable), averaged like
+    accuracy: within each item first. Accuracy counts each as wrong; this says how much of the
+    "wrong" is that."""
+    shares = [
+        _mean([float(o.status != "ok") for o in scored])
+        for runs in by_item.values()
+        if (scored := [o for o in runs if o.scorable])
+    ]
+    return _mean(shares) if shares else None
+
+
+def _answered_means(by_item: dict[str, list[ArmOutcome]]) -> list[float]:
+    """Per item with at least one usable scored reply, the share of those replies that were right.
+    Not paired across arms, which can lose different replies, so no lift is computed from it."""
+    return [
+        _mean([float(o.correct) for o in usable])
+        for runs in by_item.values()
+        if (usable := [o for o in runs if o.scorable and o.status == "ok"])
+    ]
 
 
 def _mean_chars(outcomes: list[ArmOutcome]) -> float | None:
@@ -291,6 +317,21 @@ def format_arm_report(summary: dict[str, Any]) -> str:
             f"{_pct(cell['stale_stated'])}      {_pct(cell['abstained'])}    "
             f"{_pct(cell['stale_in_context'])}        {_pct(cell['content_missing'])}"
         )
+        if cell["no_answer"]:
+            answered = cell["accuracy_answered"]
+            rest = (
+                "none were answered"
+                if answered is None
+                else (
+                    f"averaged over the {cell['n_answered']} "
+                    f"item{'' if cell['n_answered'] == 1 else 's'} with an answer, "
+                    f"{100 * answered:.1f}% were right"
+                )
+            )
+            lines.append(
+                f"      no usable answer in {100 * cell['no_answer']:.1f}% of scored replies "
+                f"(counted wrong above; not counted as stale-said or abstaining); {rest}"
+            )
         lift = summary["lifts"].get((k, stratum, arm))
         if lift:
             lci = lift["ci"]

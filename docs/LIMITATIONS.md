@@ -148,6 +148,15 @@ behaviour changed, but the fingerprint covers that file, so it moved from `e1b31
 in issue #1) to `aefbb02f85d2a1c57284da499eaba50049483487bc6840eea3b42ef78f7a67d7`. Run
 `uv run python scripts/code_fingerprint.py` on the committed tree to get the new value.
 
+- **Both headline numbers rest on one extraction each, made in November.** The dev claims were
+  extracted once, by 2026-11-11, and the later dev runs reused them from the cache while the
+  detector changed (the extraction records in `dev-v3`, `dev-v4` and `dev-v5-relate-gpt-6-luna`
+  are identical). The held-out run of 2026-11-11 reused that cache. So 0.892 and 0.828 say nothing
+  about how much a fresh extraction varies, and a fresh run today does not give them back: with
+  the prompt guard on, dev recall was 0.405 (`dev-v5-fresh-plain-default`, pages blocked in 11
+  items, and relation checks blocked too); with the guard off, single runs gave 0.757 to 0.865
+  across plain and graph extraction (see [API_NOTES](API_NOTES.md)). The held-out items have not
+  been run again.
 - **Detection (`results/items/test-v1.jsonl`): a miss against dev.** Precision 0.857 (24 of 28
   cuts correct; 95% interval by source page 0.731 to 0.966) against 1.000 on dev. Recall 0.828
   (24 of 29; 0.667 to 0.955) against 0.892. Implicit pairs CONTESTED 12 of 18 (0.667) against
@@ -251,6 +260,13 @@ in issue #1) to `aefbb02f85d2a1c57284da499eaba50049483487bc6840eea3b42ef78f7a67d
 
 ## Ground and receipts
 
+- **Cuts are per verified pair of sentences, never per value.** Many pages repeating an old value
+  cannot outvote a verified replacement, but a repeat with no verified relation of its own stays
+  in the context (both are tested).
+- **Real documentation barely exercises the cuts.** An offline sweep on 2026-12-05 over all 29
+  real questions held (`results/checks/2026-12-05-controls.json`) changed nothing on the 25 not
+  about a known conflict, and added only contested notices on the other 4. No sentence was cut for
+  any of them, so it says nothing about how safe a cut is on real pages.
 - Retrieval exists (`retrieve.py`: BM25 over whole pages, SQLite FTS5, stemming, no query syntax
   reaches the engine) but `currant ground` still takes the pages as `--url` arguments. It
   ranks whole pages, not passages, and matches any question term (OR), so a long question
@@ -350,9 +366,46 @@ in issue #1) to `aefbb02f85d2a1c57284da499eaba50049483487bc6840eea3b42ef78f7a67d
   - *The documentation's side:* all three conflicts are real. The judges found each from the
     reference alone, which supports issue #11 independently of our own checks.
   - Judges have noise of their own, and each question was judged once.
-- **The `review` loop is built as a library function, not wired to a command.** Reppo's current
-  routes are `ship`, `review` and `block` (the old `revise` is gone); the loop asks for a new
-  proposal only on `review`. Re-grounding is left to the `propose` callback; no command runs it live.
+- **The `review` loop runs in two steps, never live.** `currant reppo-audit revise` asks a model or
+  a console graph again for each answer Reppo routed to `review`, and writes a submissions file; a
+  person reviews it and `reppo-audit submit` sends it. The library's `verdict_loop`, which submits
+  as it goes, is still wired to no command.
+  - Only a contested answer that states no verified values can be revised. The loop never picks a
+    value, never changes a single answer (even a wrong one) and never rewords a verified conflict:
+    where the pages hold one, only the plain "contested" sentence is revised, it is kept word for
+    word, and no line touching either side of a verified conflict is added to it.
+  - That rule was narrowed on 2026-12-05 (`revise-v4`) after the stricter one (no revision at all
+    beside any verified conflict) blocked the one real answer the loop might have revised. Any result
+    from it is on a case we had already seen. `revise-v5` only rewords the closing sentence, which
+    said "not verified that they conflict" right after a kept sentence saying the sources disagree.
+  - A page line outside the verified spans that restates a verified conflict can still be added,
+    labelled as unverified. It may restate only one side, which makes that side look better
+    supported than the other.
+  - A line holding an ASCII double quote mark is never shown. Look-alikes (curly or full-width
+    quotes, two apostrophes) pass, so the person reviewing the file must read each shown line.
+  - A `contradicts` relation whose claim also appears as the older side of a supersession is not
+    reported as contested by `ground` (even in a supersession loop), so this command cannot see it.
+  - The model contributes only quotes. The new answer is written by our code from whole stored page
+    lines, on at least two retrieved pages, each quoting a whole number the other line does not
+    write. A line touching a superseded span, or a claim stored as not current, is refused. It is
+    always labelled a conflict Currant has not verified.
+  - What the checks do not establish: that two lines describe the same fact or use the same unit,
+    or that neither is dated in words that extraction and the detector both missed. Superseded and
+    not-current text is only what the named runs recorded.
+  - Compound spelled numbers ("twenty-five") and space-separated thousands ("10 000") are misread
+    as separate numbers, so two lines that agree can pass as differing; the person reviewing the
+    file sees both whole lines.
+  - A console graph for this command must be built from the revise prompt (a reply without a
+    `quotes` list is refused). The raw log does not scrub a graph id that an error might echo.
+  - Pulled evidence from pages that were not retrieved cannot be quoted.
+  - On the one answer it could revise, one plain model call produced a byte-identical submission
+    to the console graph's, with about 3.6 times fewer input tokens. And none of the 158 contested
+    answers recorded in three dev arm files was of the revisable kind (contested, no values).
+  - The context is rebuilt from the store runs named on the command line. Nothing records the
+    context of the judged answer, so naming other runs revises against other documents.
+  - Only the comment's one-paragraph `reason` is used, not the evaluators' trace.
+  - The same judges score the revision, with noise of their own: a higher score on a few answers
+    is not evidence that the revision is better.
 
 ## The hosted replay
 
@@ -495,6 +548,23 @@ in issue #1) to `aefbb02f85d2a1c57284da499eaba50049483487bc6840eea3b42ef78f7a67d
 - **`random_cut` cuts as many claim sentences as the detector does**, chosen uniformly from
   current claims in the retrieved pages. It controls for "any cut", not for "a cut of the
   right size".
+- **A reply that could not be used counts as wrong.** `score-arms` now says per cell how large
+  that share is and how the answered replies did. The answered-only figure is not paired across
+  arms and carries no lift. Checked on 2026-12-05: no unreadable reply in the dev arm files falls
+  on a scored item; guard blocks do (12 of 390 scored replies in `dev-v4-answer-gpt-6-luna`, 35 of
+  390 in the multipath variant).
+- **`redact_silent`** cuts what `redact` cuts and leaves nothing in its place, to measure how much
+  of the effect is the marker telling the model what happened. The CONTESTED notice stays. It is an
+  evaluation arm only, asked for by name.
+- **What the silent cut showed** (dev, both pages retrieved, `results/checks/2026-12-05-controls.json`):
+  answered by `claude-haiku-5-5`, resolvable items went from 25.0% to 63.9% with a silent cut and
+  72.2% with the marker (one repeat; the two cut arms are not tested against each other). Answered
+  by `gpt-6-luna` the untouched context already scores 97.2%, so there cuts add nothing and score
+  slightly below it (95.4% marked, 96.3% silent). On implicit contradictions nothing is cut and the
+  CONTESTED notice stays in both arms, so the 77.8% there is the notice, and it is told to the model.
+- **Graph against plain extraction, repeated** (same file): two runs each at medium effort caught
+  28 and 30 (plain) against 28 and 29 (graph) of 37 replaced claims, and flagged 13 and 14 against
+  14 and 11 of 18 contradictions. No difference is shown. A third pair was not completed.
 - **The page ids `a`/`b` are the item's own**; the scorer reads which one is stale from the
   label, so strata and harm are only as good as the label.
 

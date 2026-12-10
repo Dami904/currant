@@ -17,11 +17,12 @@ from currant.cli.evaluation import (
 )
 from currant.cli.history import cmd_as_of, cmd_crawl_diff
 from currant.cli.parser import build_parser
-from currant.cli.pipeline import cmd_extract, cmd_ground, cmd_relate, cmd_replay, cmd_serve
+from currant.cli.pipeline import cmd_ask, cmd_extract, cmd_ground, cmd_relate, cmd_replay, cmd_serve
 from currant.cli.real import cmd_drift_report, cmd_real_import, cmd_real_label, cmd_real_worksheet
 from currant.cli.reppo import (
     cmd_audit_prepare,
     cmd_audit_report,
+    cmd_audit_revise,
     cmd_audit_submit,
     cmd_reppo_resolve,
     cmd_reppo_status,
@@ -51,6 +52,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return cmd_extract(args)
     if args.command == "relate":
         return cmd_relate(args)
+    if args.command == "ask":
+        return cmd_ask(args)
     if args.command == "ground":
         return cmd_ground(args)
     if args.command == "replay":
@@ -82,6 +85,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "prepare": cmd_audit_prepare,
             "submit": cmd_audit_submit,
             "report": cmd_audit_report,
+            "revise": cmd_audit_revise,
         }[args.audit_command](args)
     if args.command == "serve":
         return cmd_serve(args)

@@ -21,7 +21,7 @@ from types import TracebackType
 from typing import Any
 
 from currant.obs import utc_now
-from currant.serv import ModelError, ModelReply
+from currant.serv import ModelError, ModelReply, public_model_id
 
 _DDL = """
 CREATE TABLE IF NOT EXISTS replies (
@@ -93,6 +93,7 @@ class CachingModel:
             raw_log.parent.mkdir(parents=True, exist_ok=True)  # cannot: refuse to start
             self._repair_tail(raw_log)
         self.model: str = inner.model
+        self.graph_version: str | None = getattr(inner, "graph_version", None)
         # What the key names besides the request: the model, or a graph client's fuller tag.
         self._tag: str = getattr(inner, "cache_tag", inner.model)
         self._db = sqlite3.connect(str(path))
@@ -153,7 +154,7 @@ class CachingModel:
             with self._db:
                 self._db.execute(
                     "INSERT OR REPLACE INTO replies VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                    (key, self.model, reply.content, reply.finish_reason,
+                    (key, public_model_id(self.model), reply.content, reply.finish_reason,
                      reply.prompt_tokens, reply.completion_tokens, reply.latency_ms,
                      reply.request_id),
                 )  # fmt: skip

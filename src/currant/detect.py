@@ -30,7 +30,7 @@ from datetime import datetime
 from typing import Any, Protocol
 
 from currant.extract import Span, locate, numbers_in
-from currant.serv import ModelError, ModelReply, estimated_cost
+from currant.serv import ModelError, ModelReply, estimated_cost, run_identity
 from currant.store import ClaimRow, ClaimStore, StoreError
 from currant.store_schema import NUMERIC_VALUE_TYPES
 
@@ -614,10 +614,11 @@ def run_detection(
         claims, min_score=min_score, top_k=top_k, max_pairs=len(claims) ** 2, lines=lines
     )
     pairs = every[:max_pairs]  # best first, so the cap only drops the weakest
+    name, graph = run_identity(model)
     run_id = store.start_run(
-        "relate", model.model, PROMPT_VERSION, snapshot_id,
+        "relate", name, PROMPT_VERSION, snapshot_id,
         {"extract_run": extract_run_id, "min_score": min_score, "top_k": top_k, "guard": True,
-         "detector": DETECTOR_VERSION},
+         "detector": DETECTOR_VERSION, **graph},
     )  # fmt: skip
     summary = DetectSummary(run_id=run_id, pairs=len(pairs), left_out=len(every) - len(pairs))
     recorded: list[Recorded] = []

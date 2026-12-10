@@ -511,17 +511,16 @@ def test_shards_split_the_items_into_disjoint_parts_that_cover_them_all(
     assert not (seen[0] & seen[1] or seen[0] & seen[2] or seen[1] & seen[2])
 
 
-def test_relate_refuses_a_console_graph_before_opening_anything(
+def test_relate_refuses_an_unversioned_console_graph_before_opening_anything(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    # `relate` writes the model name into the claim store's run table, which receipts and
-    # lineage read and example stores commit; it has no way to name a graph's version either.
+    # `relate` writes the model into the claim store's run table, which receipts and lineage
+    # read and example stores commit: only a label and a stated version may go there.
     db = tmp_path / "currant.db"
-    with pytest.raises(SystemExit) as raised:
-        cli.main(
-            ["relate", "--db", str(db), "--extract-run", "1", "--model", "gr_0123456789abcdef"]
-        )
-    assert raised.value.code == 2 and "console graph" in capsys.readouterr().err
+    argv = ["relate", "--db", str(db), "--extract-run", "1", "--model", "gr_0123456789abcdef"]
+    assert cli.main(argv) == 2
+    err = capsys.readouterr().err
+    assert "--graph-version" in err and "0123456789abcdef" not in err
     assert not db.exists()
 
 

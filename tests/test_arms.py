@@ -8,9 +8,10 @@ from typing import Any
 import pytest
 
 from currant.evalset import EvalStore, ItemRow
-from currant.ground import Retrieved
+from currant.ground import REMOVED, Retrieved
 from currant.harness.answer import SYSTEM_PROMPT as ANSWER_PROMPT
 from currant.harness.arms import (
+    ALL_ARMS,
     ARMS,
     ORACLE_ARM,
     OracleHint,
@@ -436,3 +437,48 @@ def test_the_oracle_pulls_nothing_when_the_stale_page_is_not_in_context() -> Non
     assert [a.kind for a in _oracle_pull(hint, Store(), 1, stale_only, pages)] == ["pull"]
     assert _oracle_pull(hint, Store(), 1, [], pages) == []  # neither page retrieved
     assert _oracle_pull(None, Store(), 1, stale_only, pages) == []
+
+
+# --- the silent cut: the same cut with nothing saying so ------------------------------------------
+
+
+def test_the_silent_cut_removes_the_same_spans_and_says_nothing_about_them(
+    world: tuple[EvalStore, list[ItemRow]],
+) -> None:
+    evals, items = world
+    item = scenario_item(evals, items, "supersedes_explicit")
+    model = ArmsModel()
+    record = run_arms_item(
+        item, ArmsModel(), model, ks=(2,), arms=("redact", "redact_silent"), sleep=no_sleep
+    )
+    marked = runs(record, k=2, arm="redact")[0]
+    silent = runs(record, k=2, arm="redact_silent")[0]
+    assert silent["actions"] == marked["actions"] != []
+    with_marker, without = model.answer_calls
+    assert REMOVED in with_marker and REMOVED not in without
+    assert without == with_marker.replace(REMOVED, "")
+
+
+def test_the_silent_cut_is_asked_for_by_name_only() -> None:
+    assert "redact_silent" in ALL_ARMS and "redact_silent" not in ARMS
+
+
+def test_the_silent_cut_never_pulls_when_only_the_stale_page_is_retrieved(
+    world: tuple[EvalStore, list[ItemRow]],
+) -> None:
+    _evals, items = world
+    seen = 0
+    for item in items:
+        record = run_arms_item(
+            item, ArmsModel(), ArmsModel(), ks=(1,),
+            arms=("redact", "redact_silent", "redact_pull"), sleep=no_sleep,
+        )  # fmt: skip
+        both = runs(record, k=1, arm="redact_pull")
+        if not both or "pull" not in [a["kind"] for a in both[0]["actions"]]:
+            continue
+        seen += 1
+        silent = runs(record, k=1, arm="redact_silent")[0]
+        assert silent["actions"] == runs(record, k=1, arm="redact")[0]["actions"]
+        assert "pull" not in [a["kind"] for a in silent["actions"]]
+        break
+    assert seen == 1  # the fixture must hold such an item, or this proves nothing

@@ -217,3 +217,39 @@ def test_an_unsupported_version_is_refused_even_if_everything_else_is_consistent
     receipt["receipt_version"] = RECEIPT_VERSION + 1
     result = check(world, reseal(receipt))
     assert result.ok is False and any("unsupported" in p for p in result.problems)
+
+
+def graph_run_receipt(version: str = "v7") -> tuple[World, Receipt]:
+    """A world whose extract run was made by a console graph (its model is a label)."""
+    world = simple()
+    run = world.store.start_run(
+        "extract", "graph-sha256:0123456789abcdef", "extract-v1", world.snapshot_id,
+        {"graph_version": version},
+    )  # fmt: skip
+    world.store.finish_run(run)
+    world.extract = run
+    return world, make(world, "baseline")
+
+
+def test_a_plain_runs_entry_has_no_graph_version() -> None:
+    world = simple()
+    entry = make(world)["runs"]["extract"]
+    assert set(entry) == {"run_id", "model", "prompt_version"}
+
+
+def test_a_graph_runs_receipt_names_its_version_and_replays() -> None:
+    world, receipt = graph_run_receipt()
+    assert receipt["runs"]["extract"]["graph_version"] == "v7"
+    assert "graph_version" not in receipt["runs"]["relate"]
+    assert check(world, receipt).ok
+
+
+def test_a_forged_graph_version_is_caught_even_when_the_id_is_recomputed() -> None:
+    world, receipt = graph_run_receipt()
+    forged = copy.deepcopy(receipt)
+    forged["runs"]["extract"]["graph_version"] = "v8"
+    result = check(world, reseal(forged))
+    assert not result.ok and any("graph version" in p for p in result.problems)
+    hidden = copy.deepcopy(receipt)
+    del hidden["runs"]["extract"]["graph_version"]  # hiding the version is a forgery too
+    assert not check(world, reseal(hidden)).ok

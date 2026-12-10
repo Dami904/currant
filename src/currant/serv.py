@@ -52,6 +52,18 @@ def public_model_id(model: str) -> str:
     return "graph-sha256:" + hashlib.sha256(model.encode("utf-8")).hexdigest()[:16]
 
 
+def run_identity(model: object) -> tuple[str, dict[str, str]]:
+    """What a run record says about the model it called: the public name, and for a console
+    graph the version the run stated (the id never changes when the graph is edited)."""
+    name = str(getattr(model, "model", ""))
+    if not is_graph(name):
+        return name, {}
+    version = getattr(model, "graph_version", None)
+    if not isinstance(version, str) or not version:
+        raise ValueError("a console graph run must state the version it calls")
+    return public_model_id(name), {"graph_version": version}
+
+
 def shadow_tool(hint: str, max_iterations: int = 2) -> dict[str, Any]:
     """The serv_shadow_agent marker. SERV validates each draft against `hint` and asks the model
     to revise a failing draft, up to `max_iterations` judge calls. Non-streaming only. The
@@ -256,14 +268,18 @@ class ServClient:
                 }
             )
         except ModelError as exc:
-            if screen is None:
-                raise
-            # The screen was paid for: name it, so the failure can be traced with SERV.
+            # An error body can echo the graph id back, and errors are written to logs and
+            # results. `from None`: the unscrubbed message must not travel in a traceback either.
+            message = str(exc).replace(self.model, public_model_id(self.model))
+            # A paid screen is named too, so the failure can be traced with SERV.
+            where = (
+                "graph call"
+                if screen is None
+                else (f"graph call (screen {screen.request_id} passed)")
+            )
             raise ModelError(
-                f"graph call (screen {screen.request_id} passed): {exc}",
-                transient=exc.transient,
-                request_id=exc.request_id,
-            ) from exc
+                f"{where}: {message}", transient=exc.transient, request_id=exc.request_id
+            ) from None
         if screen is None:
             return reply
         return replace(
@@ -292,7 +308,12 @@ class ServClient:
             raise ModelError(f"http {response.status_code}", transient=True, request_id=request_id)
         if response.status_code != 200:
             # Scrub the key in case a server echoes the request back; errors get logged.
-            excerpt = response.text[:300].replace(self._key.reveal(), "<redacted>")
+            text = response.text.replace(self._key.reveal(), "<redacted>")
+            model = body.get("model")
+            if isinstance(model, str) and is_graph(model):
+                # before the cut: an id straddling it would survive as a readable prefix
+                text = text.replace(model, public_model_id(model))
+            excerpt = text[:300]
             raise ModelError(
                 f"http {response.status_code}: {excerpt}", transient=False, request_id=request_id
             )

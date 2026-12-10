@@ -9,7 +9,7 @@
 When the documentation disagrees with itself, Currant checks which claim won.
 
 [![CI](https://github.com/Dami904/currant/actions/workflows/ci.yml/badge.svg)](https://github.com/Dami904/currant/actions/workflows/ci.yml)
-[![Tests](https://img.shields.io/badge/tests-1264%20passing-22C55E?style=flat)](#tested-not-claimed)
+[![Tests](https://img.shields.io/badge/tests-1411%20passing-22C55E?style=flat)](#tested-not-claimed)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Live](https://img.shields.io/badge/live-currant--firewall.vercel.app-000000?style=flat)](https://currant-firewall.vercel.app)
 [![Python](https://img.shields.io/badge/python-3.12-1f1f23?style=flat)](pyproject.toml)
@@ -107,7 +107,7 @@ command line below.
 | **84.2%**         | right answers when only the outdated page was retrieved (0% without Currant), on 93 held-out items scored once after a public freeze              |
 | **0.857 / 0.828** | held-out precision and recall on those items; 0 cuts on 46 clean controls                                                                         |
 | **3**             | real conflicts found in Reppo's own docs, fix contributed upstream ([issue #11](https://github.com/Reppo-Labs/docs/issues/11), [PR #12](https://github.com/Reppo-Labs/docs/pull/12)) |
-| **1264**          | tests, all offline: a `conftest.py` makes any socket call fail                                                                                    |
+| **1411**          | tests, all offline: a `conftest.py` makes any socket call fail                                                                                    |
 
 Replay a receipt yourself, with no key and no network:
 
@@ -130,6 +130,7 @@ If `uv` is not on your PATH, use `python -m uv`.
 - [How a question moves](#how-a-question-moves)
 - [The lines that hold the line](#the-lines-that-hold-the-line)
 - [Tested, not claimed](#tested-not-claimed)
+- [Graph Sharding](#graph-sharding-expansion-round)
 - [Judged by Reppo](#judged-by-reppo)
 - [Engineering decisions](#engineering-decisions)
 - [What's staged vs. real](#whats-staged-vs-real)
@@ -367,7 +368,7 @@ END;
 
 ## Tested, not claimed
 
-**1264 tests pass, all offline.** A `conftest.py` makes any socket call fail, so no test can reach
+**1411 tests pass, all offline.** A `conftest.py` makes any socket call fail, so no test can reach
 the network; every external API is exercised through `httpx` mock transports and scripted replies.
 Every guard ships with a test that fails when the guard is removed.
 
@@ -407,6 +408,45 @@ and code fingerprint in [issue #1](https://github.com/Dami904/currant/issues/1))
 items were scored once. All 202 labels are now published with their salts in
 [`results/labels/`](results/labels/), and `tests/test_published_labels.py` recomputes every
 commit and the root posted in issue #1, so a label changed after the freeze fails CI.
+
+---
+
+## Graph Sharding (Expansion Round)
+
+Currant's three model calls can each run as a SERV console graph: **extract** claims from a page,
+**relate** two claims, and **answer** a question. A graph is agents, Jev decisions and scripts on
+SERV's platform; ours put the page-level checks in scripts and leave the reading to an agent. Our
+code still re-checks every quote outside the graph, so a graph proposes exactly as a plain model
+does. Details, step tables and limits: [`docs/GRAPHS.md`](docs/GRAPHS.md).
+
+One live run on the whole 2026-11-05 crawl (132 pages), prompt guard on, one graph per stage:
+
+| Stage | Graph | Result |
+|---|---|---|
+| `currant extract` | `currant-extract-v1-faithful` (1 agent, 1 script) | 132 pages ok, 1,177 claims |
+| `currant relate` | `currant-relate-v1-checked` (2 agents, 2 scripts) | 474 pairs, 12 verified contradictions, 3 guard blocks |
+| `currant relate` | `currant-relate-v1-screened` (Jev decision, script, agent) | same 474 pairs: Jev settled 325 with no agent call, 149 reached the agent, 13 verified contradictions (11 of the first run's 12) |
+| `currant ask` | `currant-answer-v3-checked` (2 agents, 2 scripts) | one public question, receipt replays |
+
+The question, verbatim from the run (`results/ask/attachment-size-graph/answer.json`):
+
+```text
+What is the maximum size of a file attached to an evaluation?
+verdict: contested
+  1.25 MB  https://eval.reppo.xyz/agents.md
+  2.0 MB   https://docs.reppo.ai/api/eval/overview.md
+  2.0 MB   https://docs.reppo.ai/api/eval/evaluations.md
+model: graph-sha256:56a0645b5612e8c8 (version checked-2026-12-03a)   receipt: 478c2df994f2c1c3...
+```
+
+The pages disagree and nothing says which is current, so the answer is CONTESTED with each source
+named; the plain model answered "2 MB" on the same question. That is one question, not a
+measurement. Measured on the dev items, graphs and plain calls are even on accuracy, and graphs cost
+more: extraction caught 28 and 29 of 37 replaced claims in two graph runs against 28 and 30 in two
+plain runs. The screened graph is the code-first split: a Jev decision and a script settle the clear
+cases and the agent sees only the hard ones; one of the first run's 12 conflicts did not come back
+(most likely the agent's own run-to-run variation, one run, not repeated). A graph is named in every record by a one-way label and the version the run states; the
+graph's real address is never written to the repo, a result, a log, a cache or a receipt.
 
 ---
 
@@ -550,7 +590,7 @@ compromised key allows is in [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md).
 - **Storage:** SQLite, with triggers that enforce the claim-store invariants; FTS5 for retrieval
 - **Model:** SERV Reasoning by OpenServ (`gpt-6-luna`) with `serv_prompt_guard`
 - **Verdicts:** Reppo Evaluation API
-- **Checks:** `ruff` · `mypy --strict` · `pytest` (1264 tests) · `hatchling`; GitHub Actions runs each as its own job, with actions pinned to commit SHAs
+- **Checks:** `ruff` · `mypy --strict` · `pytest` (1411 tests) · `hatchling`; GitHub Actions runs each as its own job, with actions pinned to commit SHAs
 - **Site:** Vite · TypeScript · pnpm; no runtime dependencies, no external requests; hosted on Vercel
 
 ---
@@ -646,6 +686,7 @@ SHA-256 of the exact submissions file you reviewed.
 ## Docs
 
 - **[How it works](https://currant-firewall.vercel.app/how.html)**: the pipeline, three ways to use it, the receipt field by field, FAQ
+- [`docs/GRAPHS.md`](docs/GRAPHS.md): the console graphs, how to run the pipeline on them, and what was measured
 - [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md): what isn't handled yet, stated plainly
 - [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md): who is trusted, and what each compromised key allows
 - [`docs/API_NOTES.md`](docs/API_NOTES.md): measured behaviour of SERV and Reppo

@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from currant.obs import utc_now
-from currant.serv import ModelError, ModelReply, estimated_cost
+from currant.serv import ModelError, ModelReply, estimated_cost, run_identity
 from currant.store import ClaimRejected, ClaimStore, StoreError, normalize_key
 from currant.store_schema import NUMERIC_VALUE_TYPES, STANCES, VALUE_TYPES
 
@@ -190,6 +190,13 @@ def numbers_in(text: str) -> set[float]:
     # "three by default" is a claim of 3: the page may spell the number out.
     found.update(_WORD_NUMBERS[word.lower()] for word in _NUMBER_WORD.findall(text))
     return found
+
+
+def number_spans(text: str) -> list[tuple[int, int, set[float]]]:
+    """Each number written in `text` as (start, end, the values it can mean). Positions are those
+    of whole numbers: the "5" inside "1.5" or the "one" inside "Anyone" is not a number."""
+    matches = [*_NUMBER.finditer(text), *_NUMBER_WORD.finditer(text)]
+    return [(m.start(), m.end(), numbers_in(m.group())) for m in matches]
 
 
 @dataclass(frozen=True)
@@ -436,6 +443,7 @@ def run_extraction(
         if page.doc_id not in seen:
             seen.add(page.doc_id)
             work.append(page)
+    name, graph = run_identity(model)
     if resume_run_id is not None:
         info = store.run_info(resume_run_id)
         if (info.stage, info.status) != ("extract", "running"):
@@ -451,18 +459,19 @@ def run_extraction(
                 "it would end `complete` with pages unprocessed"
             )
         meta = store.run_meta(resume_run_id)
-        if (meta.model, meta.prompt_version) != (model.model, PROMPT_VERSION):
+        if (meta.model, meta.prompt_version) != (name, PROMPT_VERSION):
             raise StoreError(
                 f"run {resume_run_id} was made with a different model or prompt ({meta.model}, "
-                f"{meta.prompt_version}); resuming with {model.model} would mix them in one run"
+                f"{meta.prompt_version}); resuming with {name} would mix them in one run"
             )
-        for name, now_value in (
+        for setting, now_value in (
             ("shadow_agent", shadow),
             ("allow_unguarded_retry", allow_unguarded_retry),
+            ("graph_version", graph.get("graph_version")),
         ):
-            if meta.params.get(name) != now_value:
+            if meta.params.get(setting) != now_value:
                 raise StoreError(
-                    f"run {resume_run_id} was made with different settings ({name}); "
+                    f"run {resume_run_id} was made with different settings ({setting}); "
                     "resuming would mix them in one run"
                 )
         finished = store.finished_documents(resume_run_id)
@@ -483,7 +492,7 @@ def run_extraction(
     else:
         run_id = store.start_run(
             "extract",
-            model.model,
+            name,
             PROMPT_VERSION,
             snapshot_id,
             {
@@ -494,6 +503,7 @@ def run_extraction(
                 "shadow_agent": shadow,
                 "allow_unguarded_retry": allow_unguarded_retry,
                 "schema": SCHEMA_NAME,
+                **graph,
             },
         )
     summary = ExtractionSummary(run_id=run_id, pages_total=len(work))

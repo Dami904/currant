@@ -1,0 +1,41 @@
+{
+  "answer": {
+    "contested": [
+      {
+        "basis": "notice",
+        "source": "https://eval.reppo.xyz/agents.md",
+        "unit": "MB",
+        "value": 1.25
+      },
+      {
+        "basis": "notice",
+        "source": "https://docs.reppo.ai/api/eval/overview.md",
+        "unit": "MB",
+        "value": 2.0
+      },
+      {
+        "basis": "notice",
+        "source": "https://docs.reppo.ai/api/eval/evaluations.md",
+        "unit": "MB",
+        "value": 2.0
+      }
+    ],
+    "evidence": null,
+    "unit": null,
+    "value": null,
+    "verdict": "contested"
+  },
+  "corpus_hash": "df09c0e2aa9b0520ef76631dc3c47b4a23fcb551299fb9c46e3f61ab8908704c",
+  "graph_version": "checked-2026-12-03a",
+  "model": "graph-sha256:56a0645b5612e8c8",
+  "prompt_version": "answer-v3",
+  "question": "What is the maximum size of a file attached to an evaluation?",
+  "reason": null,
+  "receipt_id": "478c2df994f2c1c38de5dd8f578365b426139e565e0d7003ac9410f4d2456789",
+  "request_id": "5559254d-f165-4a1c-a27f-445701c4eb94",
+  "status": "ok",
+  "tokens": {
+    "completion": 257,
+    "prompt": 19535
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "what": "A graph the SERV console generated from a step-by-step spec prompt (steps listed by name and kind, the agent's instructions between markers), instead of our single-call prompt. Measured on the same 109 dev items and settings as the plain-medium and repaired-graph extraction runs. Graph ids are not written down.",
+  "recorded_at": "2026-12-04T10:30Z",
+  "graphs": {
+    "graph-sha256:a9d4c6d51e1b0503": {
+      "name": "currant-extract-v1-spec",
+      "built_from_prompt": "extract-v1",
+      "run_label": "spec-2026-12-04a-medium",
+      "graph_updated_at": "2026-12-04T09:46:15.807Z",
+      "definition_sha256_16": "31695305747d4c65",
+      "definition_hash_method": "SHA-256 of compact JSON, keys sorted, of {entry, steps:[id, kind, model, effort, sha256 of goal, code, params, bindings, next, outputSchema]}; first 16 hex",
+      "spec_prompt_sha256_16": "73f3d7d32796a469",
+      "agent_goal_sha256_16": "d8e3fa2ad87d8b64",
+      "agent_goal": "equal to extract-v1 word for word",
+      "script_code_sha256_16": "7ef22b0d5520383c",
+      "steps": [
+        "extract_claims (agent, gpt-6-luna, medium)",
+        "keep_quoted_claims (script, written by the console from the spec)"
+      ],
+      "hand_edits": "one: the spec asked for medium reasoning effort, the console set it only in params, so the step's effort was also set to medium",
+      "results": [
+        "results/items/dev-v5-noguard-spec-medium-smoke.jsonl (3 items)",
+        "results/items/dev-v5-noguard-spec-medium.jsonl (109 dev items, guard off)"
+      ]
+    }
+  }
+}

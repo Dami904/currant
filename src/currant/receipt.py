@@ -62,7 +62,11 @@ def _as_int(value: object) -> int:
 
 def _run_entry(store: ClaimStore, run_id: int) -> dict[str, Any]:
     meta = store.run_meta(run_id)
-    return {"run_id": meta.run_id, "model": meta.model, "prompt_version": meta.prompt_version}
+    entry = {"run_id": meta.run_id, "model": meta.model, "prompt_version": meta.prompt_version}
+    # Only graph runs have a version, so receipts of plain runs hash exactly as before.
+    if "graph_version" in meta.params:
+        entry["graph_version"] = meta.params["graph_version"]
+    return entry
 
 
 def build_receipt(
@@ -137,6 +141,8 @@ def replay(store: ClaimStore, receipt: object) -> ReplayResult:
                 problems.append(f"run {run_id} is a {meta.stage} run, not {stage}")
             if (meta.model, meta.prompt_version) != (expected["model"], expected["prompt_version"]):
                 problems.append(f"the {stage} run used a different model or prompt version")
+            if meta.params.get("graph_version") != expected.get("graph_version"):
+                problems.append(f"the {stage} run used a different graph version")
         extract_meta = store.run_meta(extract_id)
         if (extract_meta.snapshot_date, extract_meta.corpus_hash) != (
             corpus["snapshot_date"],

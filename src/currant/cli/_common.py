@@ -6,6 +6,7 @@ import argparse
 import re
 import sqlite3
 import sys
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
@@ -19,7 +20,7 @@ from currant.harness.arms import (
     ALL_ARMS,
 )
 from currant.llmcache import CachingModel, json_object_reply
-from currant.serv import ServClient, is_graph
+from currant.serv import ModelReply, ServClient, is_graph
 from currant.store import ClaimStore, StoreError
 
 # [0-9], not \d: \d also matches non-ASCII digits, and this string becomes a directory name.
@@ -103,7 +104,11 @@ def private_out_refused(out: Path, publish: bool) -> bool:
 
 
 def open_model(
-    http: httpx.Client, key: Secret, args: argparse.Namespace, raw_log: Path
+    http: httpx.Client,
+    key: Secret,
+    args: argparse.Namespace,
+    raw_log: Path,
+    accept: Callable[[ModelReply], bool] = json_object_reply,
 ) -> CachingModel | None:
     """The cached SERV client, or None (after printing why) if its cache or raw log cannot be
     opened: an unwritable location is an error message, not a traceback."""
@@ -122,7 +127,7 @@ def open_model(
                 guard_enabled=not getattr(args, "no_guard", False),
             ),
             args.cache,
-            accept=json_object_reply,
+            accept=accept,
             raw_log=raw_log,
         )
     except (OSError, sqlite3.Error) as exc:

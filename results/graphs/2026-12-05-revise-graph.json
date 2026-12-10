@@ -1,0 +1,38 @@
+{
+  "what": "The console graph for the review loop (reppo-audit revise), generated from a step-by-step spec and run once on the 2026-11-15 conflict verdicts routed to review. One run, one revised answer, not yet judged. Graph ids are not written down.",
+  "recorded_at": "2026-12-05T10:40Z",
+  "graphs": {
+    "graph-sha256:c1c615687c82f76b": {
+      "name": "currant-revise-v4-spec",
+      "built_from_prompt": "revise-v4",
+      "run_label": "spec-2026-12-05a-medium",
+      "graph_updated_at": "2026-12-05T10:36:20.279Z",
+      "definition_sha256_16": "b52c92178915319b",
+      "definition_hash_method": "SHA-256 of compact JSON, keys sorted, of {entry, steps:[id, kind, model, effort, goal as its own 16-hex SHA-256, code, params, bindings, next, outputSchema]}; first 16 hex",
+      "spec_prompt_sha256_16": "ce2fea818a598920",
+      "agent_goal_sha256_16": "808e68c11638fbf8",
+      "agent_goal": "equal to the revise-v4 system prompt word for word",
+      "script_code_sha256_16": "0e0306d0ef1a1d13",
+      "steps": [
+        "extract_numbers (agent, added by the console; the spec did not ask for it)",
+        "compare_values (script, added by the console; the spec did not ask for it)",
+        "can_check (decision, jev-latest)",
+        "find_lines (agent, gpt-6-luna, medium)",
+        "keep_copied_quotes (script, written by the console from the spec)",
+        "return_empty_quotes (script, the decision's other branch)"
+      ],
+      "console_review_warnings": [
+        "the two added steps were not authorised by the spec",
+        "keep_copied_quotes may reject a copied quote whose number is the end of a range"
+      ],
+      "hand_edits": "one: the spec asked for medium reasoning effort, the console set it only in params, so find_lines was also given reasoningEffort medium",
+      "one_run": {
+        "steps_taken": "extract_numbers, compare_values, can_check (yes), find_lines, keep_copied_quotes",
+        "prompt_tokens": 33021,
+        "completion_tokens": 10622,
+        "reasoning_tokens": 806,
+        "cost_cents": 1.1075
+      }
+    }
+  }
+}

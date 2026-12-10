@@ -128,7 +128,7 @@ def _note(action: Action) -> str:
     return f' [SUPERSEDED: the current documentation says: "{quote}" ({url})]'
 
 
-def _apply(text: str, edits: list[Action]) -> str:
+def _apply(text: str, edits: list[Action], removed: str = REMOVED) -> str:
     """Apply span edits to one page. Overlapping spans are merged into one region."""
     regions: list[tuple[int, int, list[Action]]] = []
     for action in sorted(edits, key=lambda a: (a.target.start, a.target.end, a.relation_id)):
@@ -143,7 +143,7 @@ def _apply(text: str, edits: list[Action]) -> str:
     for start, end, members in regions:
         out.append(defang(text[position:start]))
         if any(m.kind == "redact" for m in members):
-            out.append(REMOVED)
+            out.append(removed)
         else:
             out.append(defang(text[start:end]))
             notes: list[str] = []
@@ -153,10 +153,22 @@ def _apply(text: str, edits: list[Action]) -> str:
             out.extend(notes)
         position = end
     out.append(defang(text[position:]))
-    return "".join(out)
+    joined = "".join(out)
+    if not removed and all(a.kind == "redact" for a in edits):
+        # With nothing between them, two harmless fragments can meet and spell a marker.
+        return defang(joined)
+    return joined
 
 
-def render(docs: tuple[Retrieved, ...], texts: dict[str, str], actions: list[Action]) -> str:
+def render(
+    docs: tuple[Retrieved, ...],
+    texts: dict[str, str],
+    actions: list[Action],
+    *,
+    removed: str = REMOVED,
+) -> str:
+    """`removed` stands where a cut sentence was. Only the evaluation's silent-cut arm changes it:
+    receipts and the proxy always use the marker."""
     parts: list[str] = []
     contested = [a for a in actions if a.kind == "contested"]
     if contested:
@@ -175,7 +187,7 @@ def render(docs: tuple[Retrieved, ...], texts: dict[str, str], actions: list[Act
         edits = [
             a for a in actions if a.kind in ("redact", "annotate") and a.target.doc_id == doc.doc_id
         ]
-        body = _apply(texts[doc.doc_id], edits)
+        body = _apply(texts[doc.doc_id], edits, removed)
         parts.append(
             f"<<<DOCUMENT {number}: {defang(doc.url)}>>>\n{body}\n<<<END DOCUMENT {number}>>>"
         )

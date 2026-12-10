@@ -1,0 +1,109 @@
+{
+  "recorded_at": "2026-12-05T12:00Z",
+  "harm_sweep": {
+    "what": "Offline, no model: grounding over every real documentation question we hold (the question sets are private, only counts are given), not only the ones about known conflicts.",
+    "snapshot": "2026-11-05",
+    "corpus_hash": "df09c0e2aa9b0520ef76631dc3c47b4a23fcb551299fb9c46e3f61ab8908704c",
+    "model": "none (no model call)",
+    "prompt_versions_of_the_runs_read": "extract-v1, relate-v1 with detect-v2",
+    "extract_run": 1,
+    "relate_run": 7,
+    "top_k": 2,
+    "questions_not_about_a_known_conflict": 25,
+    "of_those_context_changed_by_redact_or_pull": 0,
+    "conflict_questions": 4,
+    "of_those_with_a_contested_notice": 4,
+    "contested_actions": 18,
+    "questions_with_any_cut": 0,
+    "reading": "Nothing was touched outside the conflict questions. No sentence was cut for any of the 29, so this says nothing about the safety of cuts on real documentation."
+  },
+  "review_loop_reach": {
+    "what": "How often the narrowed review-loop rule could apply to answers already recorded on dev items: only a contested answer that states no values is revisable.",
+    "files": [
+      "dev-v4-answer-gpt-6-luna",
+      "dev-v5-route-graph",
+      "dev-v5-answer-checked"
+    ],
+    "contested_answers": 158,
+    "contested_answers_stating_no_value": 0
+  },
+  "review_loop_graph_vs_plain": {
+    "what": "The one revisable answer (attachment size), revised once by the console graph and once by one plain call. Neither was sent to Reppo here.",
+    "plain": {
+      "model": "gpt-6-luna",
+      "reasoning_effort": "medium",
+      "prompt_version": "revise-v5",
+      "prompt_tokens": 9171,
+      "completion_tokens": 264
+    },
+    "graph": {
+      "model": "graph-sha256:c1c615687c82f76b",
+      "run_label": "spec-2026-12-05a-medium",
+      "prompt_tokens": 33021,
+      "completion_tokens": 10622,
+      "cost_cents": 1.1075
+    },
+    "submissions_files_byte_identical": true,
+    "submissions_sha256": "d620c6d366fada3ec841f308b85d2aababc300eaf54417680a3a2d9b74dded40",
+    "reading": "One case. The graph produced exactly what the plain call produced, using about 3.6 times the input tokens and about 40 times the output tokens."
+  },
+  "silent_cut": {
+    "what": "Dev split, both pages retrieved (k=2), guard off: percent correct. Extraction and relation by gpt-6-luna (extract-v1, relate-v1, detect-v4); the answering model differs per row.",
+    "files": [
+      "results/arms/dev-v5-silent.jsonl",
+      "results/arms/dev-v5-silent-haiku.jsonl"
+    ],
+    "both_resolvable_36_items": {
+      "gpt-6-luna_3_repeats": {
+        "baseline": 97.2,
+        "random_cut": 94.4,
+        "redact": 95.4,
+        "redact_silent": 96.3
+      },
+      "claude-haiku-5-5_1_repeat": {
+        "baseline": 25.0,
+        "redact": 72.2,
+        "redact_silent": 63.9
+      }
+    },
+    "both_implicit_18_items": {
+      "baseline": 0.0,
+      "redact": 77.8,
+      "redact_silent": 77.8
+    },
+    "reading": "On the second model the cut alone moves accuracy from 25.0 to 63.9 and the marker adds 8.3 points (3 items, one repeat, not tested between the two cut arms). On gpt-6-luna the baseline is already 97.2, so cuts have no room and score slightly below it. In the implicit stratum nothing is cut and the contested notice stays in both arms, so silent against marked tests nothing there."
+  },
+  "extraction_repeats": {
+    "what": "Dev split, guard off, gpt-6-luna at medium effort; of 37 replaced claims caught, wrong cuts, and implicit contradictions flagged of 18. Relation judge: plain gpt-6-luna in all.",
+    "plain": [
+      {
+        "run": 1,
+        "caught": 28,
+        "wrong_cuts": 1,
+        "flagged": 13
+      },
+      {
+        "run": 2,
+        "caught": 30,
+        "wrong_cuts": 0,
+        "flagged": 14
+      }
+    ],
+    "spec_graph_spec-2026-12-04a-medium": [
+      {
+        "run": 1,
+        "caught": 28,
+        "wrong_cuts": 0,
+        "flagged": 14
+      },
+      {
+        "run": 2,
+        "caught": 29,
+        "wrong_cuts": 0,
+        "flagged": 11
+      }
+    ],
+    "incomplete": "A third plain run was stopped at 10 of 109 items when the system ran low on memory; the third graph run never started. The partial file is not used.",
+    "reading": "Two runs each. The ranges overlap on every count except wrong cuts (1 against 0 in one run), so no difference between graph and plain is shown."
+  }
+}

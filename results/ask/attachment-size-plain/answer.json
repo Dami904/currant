@@ -1,0 +1,21 @@
+{
+  "answer": {
+    "contested": [],
+    "evidence": "You can attach one PNG, JPEG, WebP, or PDF file, up to 2 MB, to an evaluation.",
+    "unit": "MB",
+    "value": 2.0,
+    "verdict": "answer"
+  },
+  "corpus_hash": "df09c0e2aa9b0520ef76631dc3c47b4a23fcb551299fb9c46e3f61ab8908704c",
+  "model": "gpt-6-luna",
+  "prompt_version": "answer-v3",
+  "question": "What is the maximum size of a file attached to an evaluation?",
+  "reason": null,
+  "receipt_id": "34c529aee57d3001f3658eb3af8cb66880640770aa0ac749c04f39ec7b524a8b",
+  "request_id": "680e5517-7521-4a35-8af5-593e6800ca24",
+  "status": "ok",
+  "tokens": {
+    "completion": 260,
+    "prompt": 9241
+  }
+}

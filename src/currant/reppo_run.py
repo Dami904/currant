@@ -90,6 +90,15 @@ def load_confirmed(path: Path, confirmed_sha256: str | None) -> list[Submission]
             f"--confirm-public must be {actual} (the SHA-256 of {path.name} as it is now). "
             "Review the file first: everything in it is posted publicly."
         )
+    return _parse_submissions(path, data)
+
+
+def read_submissions(path: Path) -> list[Submission]:
+    """The submissions in `path`, to read locally. Sending goes only through `load_confirmed`."""
+    return _parse_submissions(path, path.read_bytes())
+
+
+def _parse_submissions(path: Path, data: bytes) -> list[Submission]:
     out: list[Submission] = []
     for number, line in enumerate(data.decode("utf-8").splitlines(), start=1):
         if not line.strip():

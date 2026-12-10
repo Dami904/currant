@@ -330,7 +330,11 @@ in the console and by our own runs on 2026-12-01:
   same dev pairs repeated) and proposed replacing it with a lookup table built from those 15. A
   lookup cannot answer an input it has not seen; the step's inputs are six booleans and a
   four-value enum, so a written rule covers all of them. That rule matched the live decision on
-  199 of 199 recorded runs and runs as a Shadow candidate.
+  199 of 199 recorded runs and runs as a Shadow candidate. Read in the console on 2026-12-03
+  (the Shadow status has no API route; `/shadows` returns 404): equivalence, running, 136 of 136
+  shadowed executions gave the same output and took the same branch as the live Jev decision;
+  failure rate 0% to 0%, cost per execution $0.0001 to $0.00, mean duration 199 ms to 7 ms. Not
+  yet promotable: it needs 200 executions and has 136.
 - **Relate graph, edited, on the 109 dev items** (`results/items/dev-v5-relate-console-graph-v2`,
   extraction by plain `gpt-6-luna`, one run each):
 
@@ -378,11 +382,25 @@ in the console and by our own runs on 2026-12-01:
   | plain, effort unset (as all earlier runs) | 0.969 | 0.838 (31/37) | 14 of 18 | 0 |
   | plain, `medium` | 0.966 | 0.757 (28/37) | 13 of 18 | 0 |
   | extraction graph (repaired), `medium`; relations plain `medium` | **1.000** | **0.865** (32/37) | 14 of 18 | 0 |
+  | extraction graph (built from a step-by-step spec, 2026-12-04), `medium`; relations plain `medium` | 1.000 | 0.757 (28/37) | 14 of 18 | 0 |
 
   Without the guard, a fresh run comes close to the cached 0.892 (0.838). At equal model and
   effort the repaired extraction graph scored higher than plain (0.865 against 0.757) with no
   wrong cut; plain made one wrong cut in each run. One run each: a few items' difference is
   within run-to-run variation, which these runs show is several points.
+- **Spec-built extraction graph (2026-12-04).** Given a prompt that lists each step by name and
+  kind, with the agent's instructions between markers, the console built exactly the two steps and
+  kept the instructions word for word; the one hand edit was the step's reasoning effort
+  (fingerprint: `results/graphs/2026-12-04-spec-graph.json`). Its agent step has the same
+  instructions, model, effort and output schema as the repaired graph, yet recall was 0.757, equal
+  to plain `medium`, not 0.865. The two graphs differ on 8 of the 37 superseded items (6 only the
+  repaired one catches, 2 only the spec one), about as many as the two plain runs differ on (7).
+  **So the repaired graph's lead on extraction was not reproduced; do not claim that a graph beats
+  plain on recall.** Both graph runs made no wrong cut, against one in each plain run (one item).
+  The graphs' script steps dropped about 1% of claims (435 to 430 and 481 to 478 over 60 recorded
+  runs each), so they do not explain the difference in claims either. Over 99 pages both graphs
+  processed, the spec graph read 29% more input tokens (274,816 against 213,832), wrote 4% more,
+  and cost slightly less as the console records it (8.59 against 9.09 cents).
 - **Routing graph for answers (2026-12-03).** The console generated a 7-step graph from answer-v3,
   given word for word: an agent gathers candidate values, a Jev decision routes to answer,
   contested or unknown, and a script/Jev loop halves the candidates until one is left. Every step
@@ -404,6 +422,22 @@ in the console and by our own runs on 2026-12-01:
   plain on every arm and depth, and differs by one item on k=1 annotate (57 against 56). It answers
   "unknown" more often on unscored, non-numeric questions where plain returns an invalid answer.
   Fingerprints: `results/graphs/2026-12-03-answer-routing.json`.
+- **Checked graphs (2026-12-03): exact prompt, a code check, one retry.** A graph whose steps are
+  the same model with the same prompt can at best tie one plain call, so these add a script step
+  that checks the first answer in code and routes a failed check to a second agent with the
+  check's note (scripts and tests: `results/graphs/code/`; fingerprints:
+  `results/graphs/2026-12-03-checked-graphs.json`).
+  - *Relation detection*, 109 dev items, same cached extraction as plain: precision 1.000, recall
+    **0.892 (33/37)**, equal to plain and up from 0.865 for the generated graph (it recovers the
+    pair the generated graph called "unrelated" although page B says "This replaces the previous
+    value of 5"). The 4 conflicts still missed have no candidate pair at all: extraction did not
+    produce the claims, so no relation step sees them.
+  - *Answers*, same 654 contexts as plain: identical scores to plain on every arm and depth
+    (k=2 pull 60/65), with invalid replies down from 201 to 36 (on unscored, non-numeric
+    questions) at 1.5 times plain's output tokens. Every remaining wrong answer is on a context
+    where Currant took no action (no notice, pull or cut), because detection found nothing.
+  - So on this corpus the relation and answer steps are at their ceiling; what is left to gain is
+    in extraction (where a single run put a graph ahead of plain; see the spec-built graph above).
 - **The console API** (`console-api.openserv.ai`, session cookie only; our API key is not used or
   tested there) returns each graph's full definition, its runs, and each step execution with its
   input, output preview, case, model, cost and contract hash.

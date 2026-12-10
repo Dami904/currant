@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -377,3 +378,66 @@ def test_strata_are_split_by_whether_an_order_exists() -> None:
     assert clean.stratum == "clean"
     stale_only = score(LABEL, run(retrieved=["a"], result=answer(10.0)))
     assert stale_only.stratum == "stale_only/resolvable"
+
+
+# --- failed replies are shown apart from wrong answers -------------------------------------
+
+
+def blocked(cluster: str, arm: str = "baseline", *, repeat: int = 0) -> ArmOutcome:
+    return replace(outcome(cluster, arm, False, repeat=repeat), status="guard_blocked")
+
+
+def test_a_cell_says_how_often_there_was_no_usable_answer() -> None:
+    outcomes = [outcome("c0", "baseline", True), outcome("c1", "baseline", False), blocked("c2"),
+                blocked("c3")]  # fmt: skip
+    cell = summarize_arms(outcomes, unknown_items=0, unpredicted=0)["cells"][
+        (2, "both", "baseline")
+    ]
+    assert cell["accuracy"] == pytest.approx(0.25)  # a failed reply still counts against the arm
+    assert cell["no_answer"] == pytest.approx(0.5)
+    assert cell["accuracy_answered"] == pytest.approx(0.5)
+
+
+def test_accuracy_of_answered_replies_averages_within_an_item_first() -> None:
+    outcomes = [outcome("c0", "baseline", True), outcome("c0", "baseline", True, repeat=1),
+                outcome("c1", "baseline", False), blocked("c1", repeat=1),
+                blocked("c2")]  # fmt: skip
+    cell = summarize_arms(outcomes, unknown_items=0, unpredicted=0)["cells"][
+        (2, "both", "baseline")
+    ]
+    assert cell["accuracy_answered"] == pytest.approx(0.5)  # pooled over replies it would be 0.67
+    assert cell["n_answered"] == 2  # the item with nothing answered is not in that average
+    assert cell["no_answer"] == pytest.approx(0.5)  # (0 + 0.5 + 1) / 3, not 2 of 5 replies
+    report = format_arm_report(summarize_arms(outcomes, unknown_items=0, unpredicted=0))
+    assert "averaged over the 2 items with an answer, 50.0% were right" in report
+
+
+def test_unscorable_answers_do_not_count_in_the_accuracy_of_answered_replies() -> None:
+    odd = replace(outcome("c1", "baseline", False), scorable=False)
+    cells = summarize_arms([outcome("c0", "baseline", True), odd], unknown_items=0, unpredicted=0)
+    cell = cells["cells"][(2, "both", "baseline")]
+    assert cell["accuracy_answered"] == 1.0 and cell["n_answered"] == 1
+
+
+def test_a_cell_with_nothing_answered_has_no_answered_accuracy_rather_than_zero() -> None:
+    cell = summarize_arms([blocked("c0")], unknown_items=0, unpredicted=0)["cells"][
+        (2, "both", "baseline")
+    ]
+    assert cell["no_answer"] == 1.0 and cell["accuracy_answered"] is None
+
+
+def test_unscorable_answers_do_not_count_as_missing_replies() -> None:
+    odd = replace(blocked("c1"), scorable=False)
+    cells = summarize_arms([outcome("c0", "baseline", True), odd], unknown_items=0, unpredicted=0)
+    assert cells["cells"][(2, "both", "baseline")]["no_answer"] == 0.0
+
+
+def test_the_report_shows_failed_replies_only_where_there_are_some() -> None:
+    clean = summarize_arms(paired(4, 2, 2), unknown_items=0, unpredicted=0)
+    assert "no usable answer" not in format_arm_report(clean)
+    mixed = summarize_arms(
+        [outcome("c0", "baseline", True), blocked("c1")], unknown_items=0, unpredicted=0
+    )
+    report = format_arm_report(mixed)
+    assert "no usable answer in 50.0% of scored replies" in report
+    assert "averaged over the 1 item with an answer, 100.0% were right" in report

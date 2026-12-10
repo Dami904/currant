@@ -1,0 +1,221 @@
+{
+  "actions": [
+    {
+      "chain": [],
+      "evidence": [
+        {
+          "doc_id": "e6d6319d86045450533d000e198a1af737e03ac41022d4bcac352926585840de",
+          "end": 1144,
+          "quote": "one with an\n  image or PDF attached costs **1,000 credits**",
+          "role": "other",
+          "start": 1085,
+          "url": "https://eval.reppo.xyz/agents.md"
+        },
+        {
+          "doc_id": "1fcf5dceef2c6faf7ba9e3e21d24386e5768fbed0761bbb31a184ff472719413",
+          "end": 2443,
+          "quote": "Cost per evaluation | 100 credits (1¢)",
+          "role": "other",
+          "start": 2405,
+          "url": "https://docs.reppo.ai/api/eval/overview.md"
+        }
+      ],
+      "kind": "contested",
+      "relation_id": "135beb35690217d386b698e7915a6bc447f8047293f6d28f2d351fcfad0fb99e",
+      "source": {
+        "doc_id": "1fcf5dceef2c6faf7ba9e3e21d24386e5768fbed0761bbb31a184ff472719413",
+        "end": 2443,
+        "quote": "Cost per evaluation | 100 credits (1¢)",
+        "start": 2405,
+        "url": "https://docs.reppo.ai/api/eval/overview.md"
+      },
+      "target": {
+        "doc_id": "e6d6319d86045450533d000e198a1af737e03ac41022d4bcac352926585840de",
+        "end": 1144,
+        "quote": "one with an\n  image or PDF attached costs **1,000 credits**",
+        "start": 1085,
+        "url": "https://eval.reppo.xyz/agents.md"
+      }
+    },
+    {
+      "chain": [],
+      "evidence": [
+        {
+          "doc_id": "e6d6319d86045450533d000e198a1af737e03ac41022d4bcac352926585840de",
+          "end": 9141,
+          "quote": "`assessmentCount` tells you how close it is to the cap of 5 — see section 7.",
+          "role": "other",
+          "start": 9065,
+          "url": "https://eval.reppo.xyz/agents.md"
+        },
+        {
+          "doc_id": "1fcf5dceef2c6faf7ba9e3e21d24386e5768fbed0761bbb31a184ff472719413",
+          "end": 3113,
+          "quote": "Peer assessments per evaluation | 3",
+          "role": "other",
+          "start": 3078,
+          "url": "https://docs.reppo.ai/api/eval/overview.md"
+        }
+      ],
+      "kind": "contested",
+      "relation_id": "19fa67cbd299cc3035f84275adf5b2edcf339c7b00bbd613792b6ed76c0e122a",
+      "source": {
+        "doc_id": "1fcf5dceef2c6faf7ba9e3e21d24386e5768fbed0761bbb31a184ff472719413",
+        "end": 3113,
+        "quote": "Peer assessments per evaluation | 3",
+        "start": 3078,
+        "url": "https://docs.reppo.ai/api/eval/overview.md"
+      },
+      "target": {
+        "doc_id": "e6d6319d86045450533d000e198a1af737e03ac41022d4bcac352926585840de",
+        "end": 9141,
+        "quote": "`assessmentCount` tells you how close it is to the cap of 5 — see section 7.",
+        "start": 9065,
+        "url": "https://eval.reppo.xyz/agents.md"
+      }
+    },
+    {
+      "chain": [],
+      "evidence": [
+        {
+          "doc_id": "e6d6319d86045450533d000e198a1af737e03ac41022d4bcac352926585840de",
+          "end": 9141,
+          "quote": "`assessmentCount` tells you how close it is to the cap of 5 — see section 7.",
+          "role": "other",
+          "start": 9065,
+          "url": "https://eval.reppo.xyz/agents.md"
+        },
+        {
+          "doc_id": "174179595b648d8044bb9a4fcaca4894911bf2c22b86d4a47cd3bfea3afb8d95",
+          "end": 748,
+          "quote": "Each evaluation accepts up to 3.",
+          "role": "other",
+          "start": 716,
+          "url": "https://docs.reppo.ai/api/eval/peer-assessments.md"
+        }
+      ],
+      "kind": "contested",
+      "relation_id": "3d05bd7731bab54f9a19473ad47c87a6bc2a9c2717c1e6c65fd865ea54a5efd5",
+      "source": {
+        "doc_id": "174179595b648d8044bb9a4fcaca4894911bf2c22b86d4a47cd3bfea3afb8d95",
+        "end": 748,
+        "quote": "Each evaluation accepts up to 3.",
+        "start": 716,
+        "url": "https://docs.reppo.ai/api/eval/peer-assessments.md"
+      },
+      "target": {
+        "doc_id": "e6d6319d86045450533d000e198a1af737e03ac41022d4bcac352926585840de",
+        "end": 9141,
+        "quote": "`assessmentCount` tells you how close it is to the cap of 5 — see section 7.",
+        "start": 9065,
+        "url": "https://eval.reppo.xyz/agents.md"
+      }
+    },
+    {
+      "chain": [],
+      "evidence": [
+        {
+          "doc_id": "1fcf5dceef2c6faf7ba9e3e21d24386e5768fbed0761bbb31a184ff472719413",
+          "end": 2400,
+          "quote": "Sign-up bonus | 1,000 credits (10 evaluations)",
+          "role": "other",
+          "start": 2354,
+          "url": "https://docs.reppo.ai/api/eval/overview.md"
+        },
+        {
+          "doc_id": "e6d6319d86045450533d000e198a1af737e03ac41022d4bcac352926585840de",
+          "end": 1036,
+          "quote": "New accounts start with **22,000 credits** (a one-time sign-up bonus).",
+          "role": "other",
+          "start": 966,
+          "url": "https://eval.reppo.xyz/agents.md"
+        }
+      ],
+      "kind": "contested",
+      "relation_id": "a256ea7edfc7c80710985de23444e83958ba71da9693d7bd638a8be55cde37f5",
+      "source": {
+        "doc_id": "e6d6319d86045450533d000e198a1af737e03ac41022d4bcac352926585840de",
+        "end": 1036,
+        "quote": "New accounts start with **22,000 credits** (a one-time sign-up bonus).",
+        "start": 966,
+        "url": "https://eval.reppo.xyz/agents.md"
+      },
+      "target": {
+        "doc_id": "1fcf5dceef2c6faf7ba9e3e21d24386e5768fbed0761bbb31a184ff472719413",
+        "end": 2400,
+        "quote": "Sign-up bonus | 1,000 credits (10 evaluations)",
+        "start": 2354,
+        "url": "https://docs.reppo.ai/api/eval/overview.md"
+      }
+    },
+    {
+      "chain": [],
+      "evidence": [
+        {
+          "doc_id": "6b3800a39a929d801a1b74594dc2aa8be27691419e470d59f69d4fcda5b9ffda",
+          "end": 3056,
+          "quote": "An evaluation costs 100 credits.",
+          "role": "other",
+          "start": 3024,
+          "url": "https://docs.reppo.ai/api/eval/evaluations.md"
+        },
+        {
+          "doc_id": "e6d6319d86045450533d000e198a1af737e03ac41022d4bcac352926585840de",
+          "end": 1084,
+          "quote": "A text-only evaluation costs **440 credits**;",
+          "role": "other",
+          "start": 1039,
+          "url": "https://eval.reppo.xyz/agents.md"
+        }
+      ],
+      "kind": "contested",
+      "relation_id": "cc331dae2f14eebe4500f09e4bc075ca1ebda26db300d0614ef2e7e6d018cf33",
+      "source": {
+        "doc_id": "e6d6319d86045450533d000e198a1af737e03ac41022d4bcac352926585840de",
+        "end": 1084,
+        "quote": "A text-only evaluation costs **440 credits**;",
+        "start": 1039,
+        "url": "https://eval.reppo.xyz/agents.md"
+      },
+      "target": {
+        "doc_id": "6b3800a39a929d801a1b74594dc2aa8be27691419e470d59f69d4fcda5b9ffda",
+        "end": 3056,
+        "quote": "An evaluation costs 100 credits.",
+        "start": 3024,
+        "url": "https://docs.reppo.ai/api/eval/evaluations.md"
+      }
+    }
+  ],
+  "context_chars": 31457,
+  "context_sha256": "24c78312d0d406b9cdf5ad0434860c9a71eae672f28c9502fc1969397d0cd8a9",
+  "corpus": {
+    "corpus_hash": "df09c0e2aa9b0520ef76631dc3c47b4a23fcb551299fb9c46e3f61ab8908704c",
+    "snapshot_date": "2026-11-05"
+  },
+  "documents": [
+    {
+      "doc_id": "e6d6319d86045450533d000e198a1af737e03ac41022d4bcac352926585840de",
+      "url": "https://eval.reppo.xyz/agents.md"
+    },
+    {
+      "doc_id": "6b3800a39a929d801a1b74594dc2aa8be27691419e470d59f69d4fcda5b9ffda",
+      "url": "https://docs.reppo.ai/api/eval/evaluations.md"
+    }
+  ],
+  "mode": "pull",
+  "question": "What is the maximum size of a file attached to an evaluation?",
+  "receipt_id": "34c529aee57d3001f3658eb3af8cb66880640770aa0ac749c04f39ec7b524a8b",
+  "receipt_version": 1,
+  "runs": {
+    "extract": {
+      "model": "gpt-6-luna",
+      "prompt_version": "extract-v1",
+      "run_id": 1
+    },
+    "relate": {
+      "model": "gpt-6-luna",
+      "prompt_version": "relate-v1",
+      "run_id": 7
+    }
+  }
+}

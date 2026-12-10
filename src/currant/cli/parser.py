@@ -37,13 +37,12 @@ from currant.serv import DEFAULT_MODEL, SERV_BASE, is_graph, public_model_id
 def non_graph_model(value: str) -> str:
     """A model id for a command that cannot run a console graph. A graph (`gr_…`) holds the one
     prompt it was built from and is edited without its id changing, so it runs only where a
-    run names its version and writes its id only as a one-way label: `run-items`
-    (--graph-version, --relate-graph-version) and `run-arms --answer-model`
-    (--answer-graph-version)."""
+    run names its version and writes its id only as a one-way label: `extract`, `relate` and `ask`
+    (--graph-version), `run-items` and `run-arms --answer-model`."""
     if is_graph(value):
         raise argparse.ArgumentTypeError(
-            f"{public_model_id(value)} is a console graph: graphs run only in run-items (for "
-            "relation detection or extraction) and as run-arms --answer-model"
+            f"{public_model_id(value)} is a console graph, and this command cannot run one: use "
+            "extract, relate, ask, run-items or run-arms --answer-model"
         )
     return value
 
@@ -88,7 +87,8 @@ def build_parser() -> argparse.ArgumentParser:
     extract.add_argument("--snapshot", type=Path, required=True, help="e.g. snapshots/2026-11-05")
     extract.add_argument("--db", type=Path, default=Path("data/currant.db"))
     extract.add_argument("--limit", type=positive_int, help="only the first N pages")
-    extract.add_argument("--model", default=DEFAULT_MODEL, type=non_graph_model)
+    extract.add_argument("--model", default=DEFAULT_MODEL, help="a model id, or a console graph")
+    extract.add_argument("--graph-version", help="required with a console graph: which version")
     extract.add_argument(
         "--shadow",
         action="store_true",
@@ -123,7 +123,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     relate.add_argument("--db", type=Path, default=Path("data/currant.db"))
     relate.add_argument("--extract-run", type=positive_int, required=True)
-    relate.add_argument("--model", default=DEFAULT_MODEL, type=non_graph_model)
+    relate.add_argument("--model", default=DEFAULT_MODEL, help="a model id, or a console graph")
+    relate.add_argument("--graph-version", help="required with a console graph: which version")
     relate.add_argument("--cache", type=Path, default=Path("data/llm_cache.db"))
     relate.add_argument("--min-score", type=non_negative_float, default=DEFAULT_MIN_SCORE)
     relate.add_argument("--top-k", type=positive_int, default=DEFAULT_TOP_K)
@@ -150,6 +151,27 @@ def build_parser() -> argparse.ArgumentParser:
     grnd.add_argument("--question", required=True)
     grnd.add_argument("--out", type=Path, required=True, help="where to write the receipt")
     grnd.add_argument("--context-out", type=Path, help="also write the grounded context text")
+
+    asker = sub.add_parser(
+        "ask",
+        help="answer one question from the grounded pages, with a replayable receipt",
+        description="Ground the question, then ask a model or a console graph. The answer is a "
+        "typed value; contested values are kept only if written in what the model was shown.",
+    )
+    asker.add_argument("--db", type=Path, default=Path("data/currant.db"))
+    asker.add_argument("--extract-run", type=positive_int, required=True)
+    asker.add_argument("--relate-run", type=positive_int, required=True)
+    asker.add_argument("--question", required=True)
+    asker.add_argument("--mode", choices=MODES, default="redact_pull")
+    asker.add_argument("--url", action="append", help="choose a page yourself (repeatable)")
+    asker.add_argument("--top-k", type=positive_int, help="pages to retrieve (default 4)")
+    asker.add_argument("--model", default=DEFAULT_MODEL, help="a model id, or a console graph")
+    asker.add_argument("--graph-version", help="required with a console graph: which version")
+    asker.add_argument(
+        "--out", type=Path, required=True, help="a new folder for the answer, receipt and raw log"
+    )
+    asker.add_argument("--cache", type=Path, default=Path("data/llm_cache.db"))
+    asker.add_argument("--dotenv", type=Path, default=DEFAULT_DOTENV)
 
     rply = sub.add_parser("replay", help="recompute a receipt from the store and check it")
     rply.add_argument("receipt", type=Path)
@@ -378,6 +400,34 @@ def build_parser() -> argparse.ArgumentParser:
     subm.add_argument("--interval", type=float, default=10.0, help="seconds between polls")
     subm.add_argument("--timeout", type=float, default=600.0, help="seconds to wait per evaluation")
     subm.add_argument("--dotenv", type=Path, default=DEFAULT_DOTENV)
+    rev = audit_sub.add_parser(
+        "revise",
+        help="for answers routed to `review`: ask again with the comment; write a file to review",
+        description="Sends nothing to Reppo. A revision our checks refuse keeps the old answer.",
+    )
+    rev.add_argument("--submissions", type=Path, required=True, help="the file that was judged")
+    rev.add_argument("--results", type=Path, required=True, help="its verdicts")
+    rev.add_argument("--questions", type=Path, required=True)
+    rev.add_argument("--ledger", type=Path, default=DEFAULT_REPPO_LEDGER)
+    rev.add_argument("--out", type=Path, required=True)
+    rev.add_argument("--db", type=Path, default=Path("data/currant.db"))
+    rev.add_argument("--extract-run", type=int, required=True)
+    rev.add_argument("--relate-run", type=int, required=True)
+    rev.add_argument("--arm", choices=["redact", "annotate", "pull", "redact_pull"], default="pull")
+    rev.add_argument("--top-k", type=positive_int, default=2)
+    rev.add_argument(
+        "--model",
+        default=DEFAULT_MODEL,
+        help="a model, or a console graph built from the revise prompt",
+    )
+    rev.add_argument("--graph-version", help="required when --model is a console graph")
+    rev.add_argument(
+        "--reasoning-effort",
+        choices=["none", "low", "medium", "high", "xhigh"],
+        help="sent with a plain model call and recorded; refused for a console graph",
+    )
+    rev.add_argument("--cache", type=Path, default=Path("data/llm_cache.db"))
+    rev.add_argument("--dotenv", type=Path, default=DEFAULT_DOTENV)
     rep = audit_sub.add_parser("report", help="summarise the verdicts")
     rep.add_argument("--results", type=Path, required=True)
 
