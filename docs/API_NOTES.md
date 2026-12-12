@@ -532,6 +532,9 @@ against `real.db` with HTTP 200 in 1.1 s (one request), so the stores shipped an
 package installed; `GET` returned 405. The graph run's receipt, same crawl but another database,
 returned FAILED. Not measured: cold start and memory.
 
+Since then the graph run's database is a third hosted store (`graph.db`): the server tries each
+store of a crawl until one reproduces the receipt.
+
 ## Reppo Evaluation API
 
 Base URL `https://eval.reppo.xyz/api/v1`, `Authorization: Bearer <key>`. The key is read from

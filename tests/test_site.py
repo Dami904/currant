@@ -229,3 +229,13 @@ def test_the_how_page_reads_its_receipt_from_the_committed_demo_copy() -> None:
     assert 'from "./demo/receipt.json"' in code
     receipt = json.loads((SITE_SRC / "demo" / "receipt.json").read_text(encoding="utf-8"))
     assert {a["kind"] for a in receipt["actions"]} >= {"redact", "pull", "contested"}
+
+
+def test_the_page_says_how_graph_sharding_is_used_and_links_the_walkthrough() -> None:
+    page = PAGE.read_text(encoding="utf-8")
+    section = page.split('id="graphs"', 1)[1].split("</section>", 1)[0]
+    for part in ("Graph Sharding", "Jev", "youtu.be/klX8jxkG5hs", "tied"):
+        assert part in section, part
+    docs = (ROOT / "README.md").read_text(encoding="utf-8")
+    for number in ("325", "474"):
+        assert number in section and number in docs, number

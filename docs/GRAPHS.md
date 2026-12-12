@@ -95,6 +95,10 @@ three main operations ran on console graphs end to end, with every stored claim 
 passing the same verbatim checks, and the answer and its receipt written, replayed and checked
 for the graph address (none anywhere).
 
+The receipt of that question also replays on the site's
+[receipt check](https://currant-firewall.vercel.app/verify.html), from the store in
+[`examples/graph/`](../examples/graph/README.md).
+
 ## A script rule in front of the relation agent: tried, not adopted
 
 97% of the relation calls in the live run came back "unrelated", so we tested offline (no model)

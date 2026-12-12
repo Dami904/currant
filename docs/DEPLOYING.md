@@ -11,8 +11,8 @@ relative to `site/`.
 - `site/api/replay.py`, a thin adapter over `currant.replay_api`. Vercel installs Currant from
   `site/requirements.txt`, which pins it to one public commit, and uses Python 3.12
   (`site/.python-version`).
-- `site/api/_stores/real.db` and `demo.db`, byte copies of `examples/real/store.db` and
-  `examples/demo/store.db` (shipped with the function by `includeFiles` in `site/vercel.json`).
+- `site/api/_stores/real.db`, `demo.db` and `graph.db`, byte copies of `examples/real/store.db`,
+  `examples/demo/store.db` and `examples/graph/store.db` (shipped with the function by `includeFiles` in `site/vercel.json`).
 
 ## Order of steps when the replay code changes
 
@@ -31,7 +31,7 @@ CI runs the pin check in its own job (`replay-pin`, with full history).
 
 ## When the example stores change
 
-If `examples/real/store.db` or `examples/demo/store.db` is rebuilt, copy it over the file in
+If `store.db` under `examples/real`, `examples/demo` or `examples/graph` is rebuilt, copy it over the file in
 `site/api/_stores/`, put its new SHA-256 (and corpus hash, if that changed) in
 `currant.replay_api.HOSTED`, then follow the steps above. `tests/test_replay_api.py` fails until
 the copies, hashes and corpus hashes agree.
@@ -41,12 +41,13 @@ the copies, hashes and corpus hashes agree.
 On the preview URL, from the verify page or with curl:
 
 - the preloaded real receipt replays as `REPLAYED against real.db`;
+- `examples/graph/receipt.json` replays as `REPLAYED against graph.db`;
 - a receipt with one field changed is `FAILED`, with its reasons;
 - `GET /api/replay` is a 405 with a JSON body.
 
-Not yet measured, to record in `docs/API_NOTES.md` on the first deploy: cold-start time, memory,
-that `includeFiles` shipped the stores, that the build image could install the `git+https`
-requirement, and that Vercel's Python runtime honoured `site/.python-version` (3.12).
+Seen on the first deploys (2026-12-12): the stores shipped with the function, the build installed
+the `git+https` requirement, and it used Python 3.12 from `.python-version`. Not yet measured:
+cold-start time and memory.
 
 Note: the pin check compares all of `src/currant` with the pinned commit, not only the modules the
 replay uses, so any source change asks for a pin move. Stricter than needed, on purpose.

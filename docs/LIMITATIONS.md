@@ -409,12 +409,13 @@ in issue #1) to `aefbb02f85d2a1c57284da499eaba50049483487bc6840eea3b42ef78f7a67d
 
 ## The hosted replay
 
-- **Two corpora only.** `/api/replay` can replay receipts built on the committed example stores
-  (`examples/real`, `examples/demo`). Replay any other receipt with `currant replay` where its
-  store is: the hosted page answers UNKNOWN for a corpus it does not hold, but FAILED for a
-  receipt from another database of the same crawl. The graph run's receipt
-  (`results/ask/attachment-size-graph`) is one of these, and its FAILED there says nothing about
-  the receipt (measured 2026-12-12).
+- **Three stores only.** `/api/replay` can replay receipts built on the committed example stores
+  (`examples/real`, `examples/demo`, `examples/graph`). Replay any other receipt with `currant
+  replay` where its store is: the hosted page answers UNKNOWN for a corpus it does not hold, but
+  FAILED for a receipt from another database of a crawl it does hold, because it cannot tell that
+  apart from a bad receipt.
+- **At most 64 documents, none repeated.** A receipt over that limit is UNKNOWN there, because
+  each store re-grounds every document it names; `currant replay` has no such limit.
 - **The pin must be moved by hand.** The function installs Currant at the commit pinned in
   `site/requirements.txt`; a change to the replay code is live only after that pin is updated,
   pushed and deployed (`docs/DEPLOYING.md`). `scripts/check_replay_pin.py` (a CI job) fails when

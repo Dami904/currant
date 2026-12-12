@@ -137,6 +137,8 @@ section { position: relative; }
 .sec-dark .eyebrow::before { background: var(--mint); }
 .sec-dark .sub, .sec-dark .fine { color: var(--on-deep-2); }
 .sec-dark code { color: #d6e8df; }
+.sec-dark .stats { color: var(--ink); }
+.sec-dark .fine a { color: var(--mint); }
 
 .eyebrow { display: inline-flex; align-items: center; gap: 10px; }
 .eyebrow::before { content: ""; width: 7px; height: 7px; border-radius: 2px; background: var(--verdigris); }

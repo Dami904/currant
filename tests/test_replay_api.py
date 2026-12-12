@@ -19,6 +19,7 @@ from currant.store import ClaimStore, SchemaMismatch
 ROOT = Path(__file__).resolve().parent.parent
 REAL = ROOT / "examples" / "real"
 DEMO = ROOT / "examples" / "demo"
+GRAPH = ROOT / "examples" / "graph"  # the graph run: the same crawl as REAL, another database
 STORE_DIR = ROOT / "site" / "api" / "_stores"  # what the Vercel function serves
 
 
@@ -68,24 +69,50 @@ def test_a_read_only_open_refuses_an_empty_file_instead_of_building_a_schema(
 
 
 def test_the_hosted_stores_are_byte_identical_to_the_committed_examples() -> None:
-    for name, source in (("real.db", REAL), ("demo.db", DEMO)):
+    for name, source in (("real.db", REAL), ("demo.db", DEMO), ("graph.db", GRAPH)):
         hosted = STORE_DIR / name
         assert hosted.read_bytes() == (source / "store.db").read_bytes(), name
 
 
 def test_every_hosted_store_is_pinned_by_hash_and_corpus() -> None:
-    for corpus_hash, (name, sha) in replay_api.HOSTED.items():
-        data = (STORE_DIR / name).read_bytes()
-        assert hashlib.sha256(data).hexdigest() == sha, name
-        with ClaimStore.open_readonly(STORE_DIR / name) as store:
-            hashes = {r[0] for r in store.conn.execute("SELECT corpus_hash FROM snapshots")}
-        assert corpus_hash in hashes, name
+    for corpus_hash, stores in replay_api.HOSTED.items():
+        for name, sha in stores:
+            data = (STORE_DIR / name).read_bytes()
+            assert hashlib.sha256(data).hexdigest() == sha, name
+            with ClaimStore.open_readonly(STORE_DIR / name) as store:
+                hashes = {r[0] for r in store.conn.execute("SELECT corpus_hash FROM snapshots")}
+            assert corpus_hash in hashes, name
+
+
+def pinned() -> list[tuple[str, str]]:
+    return [entry for stores in replay_api.HOSTED.values() for entry in stores]
+
+
+def test_an_edited_graph_receipt_still_fails_against_its_own_store() -> None:
+    edited = receipt(GRAPH)
+    edited["context_sha256"] = "0" * 64
+    _, out = call(edited)
+    assert out["verdict"] == "FAILED"
+    assert out["store"]["name"] == "graph.db"
+    assert any("receipt_id" in p for p in out["problems"])
+
+
+def test_a_replay_is_not_passed_when_the_store_that_holds_it_changed(tmp_path: Path) -> None:
+    for name, _ in pinned():
+        shutil.copy(STORE_DIR / name, tmp_path / name)
+    with (tmp_path / "graph.db").open("ab") as f:
+        f.write(b"\0")
+    _, out = call(receipt(GRAPH), tmp_path)
+    assert out["verdict"] == "UNKNOWN"
+    assert "graph.db does not match its pinned hash" in out["problems"][0]
+    _, other = call(receipt(REAL), tmp_path)  # the intact store still answers
+    assert other["verdict"] == "REPLAYED"
 
 
 # --- replay through the handler --------------------------------------------------------
 
 
-@pytest.mark.parametrize("where", [REAL, DEMO])
+@pytest.mark.parametrize("where", [REAL, DEMO, GRAPH])
 def test_a_committed_receipt_replays_on_the_hosted_store(where: Path) -> None:
     status, out = call(receipt(where))
     assert status == 200
@@ -122,14 +149,76 @@ def test_an_unknown_corpus_is_not_replayed_and_not_passed() -> None:
 
 
 def test_a_store_whose_bytes_changed_is_refused(tmp_path: Path) -> None:
-    for name, _ in replay_api.HOSTED.values():
+    for name, _ in pinned():
         shutil.copy(STORE_DIR / name, tmp_path / name)
-    real_name = replay_api.HOSTED[receipt()["corpus"]["corpus_hash"]][0]
+    real_name = replay_api.HOSTED[receipt()["corpus"]["corpus_hash"]][0][0]
     with (tmp_path / real_name).open("ab") as f:
         f.write(b"\0")
     _, out = call(receipt(), tmp_path)
     assert out["verdict"] == "UNKNOWN"
     assert "does not match its pinned hash" in out["problems"][0]
+
+
+def stores_with(tmp_path: Path, *, damaged: str = "", missing: str = "") -> Path:
+    for name, _ in pinned():
+        if name != missing:
+            shutil.copy(STORE_DIR / name, tmp_path / name)
+    if damaged:
+        with (tmp_path / damaged).open("ab") as f:
+            f.write(b"\0")
+    return tmp_path
+
+
+def test_a_damaged_first_store_does_not_stop_a_good_second_one(tmp_path: Path) -> None:
+    _, out = call(receipt(GRAPH), stores_with(tmp_path, damaged="real.db"))
+    assert out["verdict"] == "REPLAYED", out
+    assert out["store"]["name"] == "graph.db"
+
+
+def test_no_later_store_is_touched_after_a_pass(tmp_path: Path) -> None:
+    _, out = call(receipt(REAL), stores_with(tmp_path, missing="graph.db"))
+    assert out["verdict"] == "REPLAYED", out
+
+
+def test_an_error_in_a_later_store_is_unknown_and_names_it(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    status, out = call(receipt(GRAPH), stores_with(tmp_path, missing="graph.db"))
+    assert status == 500 and out["verdict"] == "UNKNOWN"
+    assert '"store": "graph.db"' in capsys.readouterr().err.replace('":"', '": "')
+
+
+@pytest.mark.parametrize("kind", ["repeated", "too many"])
+def test_a_receipt_with_a_bloated_document_list_opens_no_store(tmp_path: Path, kind: str) -> None:
+    bloated = receipt()
+    first = bloated["documents"][0]
+    bloated["documents"] = (
+        [first, first]
+        if kind == "repeated"
+        else [{**first, "url": f"{first['url']}?{i}"} for i in range(replay_api.MAX_DOCUMENTS + 1)]
+    )
+    status, out = call(bloated, tmp_path)  # an empty directory: opening a store would be a 500
+    assert status == 200 and out["verdict"] == "UNKNOWN"
+    assert "replay it where its store is" in out["problems"][0]
+
+
+def test_an_unknown_from_a_damaged_store_ends_with_one_verdict_line(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    call(receipt(GRAPH), stores_with(tmp_path, damaged="graph.db"))
+    lines = [json.loads(line) for line in capsys.readouterr().err.splitlines()]
+    verdicts = [line for line in lines if "verdict" in line]
+    assert len(verdicts) == 1 and verdicts[0] == lines[-1]
+    assert verdicts[0]["verdict"] == "UNKNOWN" and verdicts[0]["broken"] == ["graph.db"]
+    assert set(verdicts[0]["tried"]) == {"real.db"}
+
+
+def test_a_store_that_reached_grounding_is_reported_over_one_that_gave_up_early() -> None:
+    from currant.receipt import ReplayResult
+
+    early = (ReplayResult(problems=["cannot resolve"]), "a.db", "1")
+    grounded = (ReplayResult(problems=["x", "y", "z"], context_sha256="f" * 64), "b.db", "2")
+    assert replay_api.closest([early, grounded])[1] == "b.db"
 
 
 @pytest.mark.parametrize(
@@ -170,7 +259,7 @@ def test_the_function_refuses_an_oversized_declared_length_without_reading_it() 
 
 def test_the_reply_names_the_code_and_the_store_it_used() -> None:
     _, out = call(receipt())
-    assert out["store"]["sha256"] == replay_api.HOSTED[receipt()["corpus"]["corpus_hash"]][1]
+    assert out["store"]["sha256"] == replay_api.HOSTED[receipt()["corpus"]["corpus_hash"]][0][1]
     assert out["replay_api"] == replay_api.REPLAY_API_VERSION
 
 
@@ -267,13 +356,13 @@ def test_an_unhosted_corpus_is_logged_with_its_hash(capsys: pytest.CaptureFixtur
 def test_a_hash_mismatch_logs_both_hashes(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    for name, _ in replay_api.HOSTED.values():
+    for name, _ in pinned():
         shutil.copy(STORE_DIR / name, tmp_path / name)
-    real_name, pinned = replay_api.HOSTED[receipt()["corpus"]["corpus_hash"]]
+    real_name, pin = replay_api.HOSTED[receipt()["corpus"]["corpus_hash"]][0]
     (tmp_path / real_name).write_bytes(b"changed")
     call(receipt(), tmp_path)
     err = capsys.readouterr().err
-    assert pinned in err and hashlib.sha256(b"changed").hexdigest() in err
+    assert pin in err and hashlib.sha256(b"changed").hexdigest() in err
 
 
 def test_an_unexpected_error_is_logged_with_its_message(

@@ -21,6 +21,7 @@
     <button class="menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="menu" aria-label="Open the menu"><span></span><span></span></button>
     <nav class="menu" id="menu" aria-label="Sections" hidden>
       <a href="#how">The three steps</a>
+      <a href="#graphs">Graph Sharding</a>
       <a href="#demo">Live demo</a>
       <a href="#guarantees">Guarantees</a>
       <a href="#evidence">Evidence</a>
@@ -111,6 +112,25 @@
       </div>
       <a class="stack-cell stack-link" href="how.html">How it works, in full <span class="arrow" aria-hidden="true">&rarr;</span></a>
     </div>
+  </div>
+</section>
+
+<section class="sec sec-dark" id="graphs" data-reveal data-tone="dark">
+  <div class="wrap">
+    <div class="sec-head">
+      <div>
+        <p class="eyebrow">SERV Graph Sharding</p>
+        <h2>Each step gets the simplest worker it can trust.</h2>
+      </div>
+      <p class="sub">Currant&rsquo;s extract, relate and answer steps run as graphs in the OpenServ console, and so does the revision after a Reppo review. Our own code still re-checks every quote outside the graph.</p>
+    </div>
+    <div class="stats">
+      <div class="stat"><small>Agents</small><b>Read</b><span>propose claims from a page, weigh two claims, answer a question</span></div>
+      <div class="stat"><small>Jev decisions</small><b>Fork</b><span>pick a branch from fixed answers: are these two claims even about the same thing?</span></div>
+      <div class="stat"><small>Scripts</small><b>Check</b><span>plain code, no model: is this quote really on the page?</span></div>
+      <div class="stat"><small>Pairs settled without an agent</small><b>325</b><span>of 474 on one crawl, with a Jev screen in front of the relation agent</span></div>
+    </div>
+    <p class="fine">On dev items, graphs and plain calls tied on accuracy. <a class="inline" href="https://youtu.be/klX8jxkG5hs" rel="noopener">Watch the 71-second walkthrough</a> &middot; <a class="inline" href="https://github.com/Dami904/currant/blob/main/docs/GRAPHS.md" rel="noopener">step tables and limits</a></p>
   </div>
 </section>
 
@@ -392,6 +412,7 @@ uv run python scripts/build_drift_page.py --check</code></pre>
     <nav class="footer-col" aria-label="Overview">
       <p>Overview</p>
       <a href="#how">The three steps</a>
+      <a href="#graphs">Graph Sharding</a>
       <a href="#demo">Live demo</a>
       <a href="#guarantees">Guarantees</a>
       <a href="#evidence">Evidence</a>
