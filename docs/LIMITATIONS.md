@@ -410,8 +410,11 @@ in issue #1) to `aefbb02f85d2a1c57284da499eaba50049483487bc6840eea3b42ef78f7a67d
 ## The hosted replay
 
 - **Two corpora only.** `/api/replay` can replay receipts built on the committed example stores
-  (`examples/real`, `examples/demo`). Any other receipt is UNKNOWN; replay it with `currant
-  replay` where its store is.
+  (`examples/real`, `examples/demo`). Replay any other receipt with `currant replay` where its
+  store is: the hosted page answers UNKNOWN for a corpus it does not hold, but FAILED for a
+  receipt from another database of the same crawl. The graph run's receipt
+  (`results/ask/attachment-size-graph`) is one of these, and its FAILED there says nothing about
+  the receipt (measured 2026-12-12).
 - **The pin must be moved by hand.** The function installs Currant at the commit pinned in
   `site/requirements.txt`; a change to the replay code is live only after that pin is updated,
   pushed and deployed (`docs/DEPLOYING.md`). `scripts/check_replay_pin.py` (a CI job) fails when
@@ -419,7 +422,8 @@ in issue #1) to `aefbb02f85d2a1c57284da499eaba50049483487bc6840eea3b42ef78f7a67d
 - **The page's handling of a timeout is checked by reading its source,** not by running it: there
   is no browser test runner. A test asserts the network-error branch says UNKNOWN and never
   FAILED, and that REPLAYED is trusted only from a 200.
-- **Not yet run on Vercel** at the time of writing; see `docs/API_NOTES.md`.
+- **Barely measured on Vercel.** One real receipt replayed there on 2026-12-12; cold start and
+  memory were not measured (`docs/API_NOTES.md`).
 
 ## The proxy and the receipt viewer
 

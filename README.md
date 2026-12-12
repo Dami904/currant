@@ -413,6 +413,8 @@ commit and the root posted in issue #1, so a label changed after the freeze fail
 
 ## Graph Sharding (Expansion Round)
 
+**[Watch the graph walkthrough](https://youtu.be/klX8jxkG5hs)** (71 seconds) · **[Read the thread on X](https://x.com/Dami904_/status/2131799656048779480)**
+
 Currant's three model calls can each run as a SERV console graph: **extract** claims from a page,
 **relate** two claims, and **answer** a question. A graph is agents, Jev decisions and scripts on
 SERV's platform; ours put the page-level checks in scripts and leave the reading to an agent. Our

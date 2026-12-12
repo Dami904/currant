@@ -525,8 +525,12 @@ function is capped at 15 s) is UNKNOWN, never a failure.
 
 **Measured locally only** (2026-11-18): the real adapter behind a local HTTP server, driven from
 the verify page, returned REPLAYED for `examples/real/receipt.json`, FAILED with 4 reasons for a
-copy with its mode changed, and UNKNOWN for an unhosted corpus. Not yet measured on Vercel: cold
-start, memory, and whether `includeFiles` ships `api/_stores/` (to check on the first deploy).
+copy with its mode changed, and UNKNOWN for an unhosted corpus.
+
+**Measured on Vercel** (2026-12-12, production): `examples/real/receipt.json` returned REPLAYED
+against `real.db` with HTTP 200 in 1.1 s (one request), so the stores shipped and the pinned
+package installed; `GET` returned 405. The graph run's receipt, same crawl but another database,
+returned FAILED. Not measured: cold start and memory.
 
 ## Reppo Evaluation API
 
